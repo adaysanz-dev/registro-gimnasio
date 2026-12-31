@@ -7,9 +7,29 @@
 .ex-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ex h3 { font: 650 20px/1.2 var(--display); overflow-wrap: anywhere; }
 .ex.ready h3::after { content: ' ✓'; color: var(--accent-text); }
+.last { color: var(--muted); font-size: 14px; margin: -4px 0 2px; }
+.ex.folded { width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; padding: 11px 14px; }
+.ex.folded .grow { flex: 1; min-width: 0; }
+.ex.folded strong { font: 650 18px/1.2 var(--display); display: block; }
+.ex.folded small { color: var(--muted); font-size: 14px; }
+.ex.folded > svg { color: var(--muted); width: 20px; }
+.ok { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.ok svg.i { width: 20px; height: 20px; stroke-width: 3; }
+.plates { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 150px; margin: 10px 0; flex-wrap: wrap; }
+.plates i { width: 46px; height: var(--s, 90px); border-radius: 9px; display: grid; place-items: center; font: 700 16px var(--display); font-style: normal; background: #6b7a87; color: #fff; }
+.plates [data-p="25"] { --s: 140px; background: #c4352b; }
+.plates [data-p="20"] { --s: 140px; background: #2a68cf; }
+.plates [data-p="15"] { --s: 124px; background: #f0c22e; color: #14212c; }
+.plates [data-p="10"] { --s: 108px; background: #178a54; }
+.plates [data-p="5"] { --s: 84px; background: #fff; color: #14212c; box-shadow: inset 0 0 0 2px #9aabba; }
+.plates [data-p="2.5"] { --s: 68px; } .plates [data-p="1.25"] { --s: 56px; }
+details summary { min-height: 40px; display: flex; align-items: center; margin-top: 6px; color: var(--accent-text); font-size: 15px; font-weight: 600; cursor: pointer; list-style: none; }
+details summary::-webkit-details-marker { display: none; }
+details .field { margin-top: 0 !important; }
+.rest .round { font: 700 15px var(--display); }
 .load { display: flex; align-items: center; gap: 4px; margin: 8px 0 14px; }
 .load input { border: 0; background: none; outline: none; padding: 0; text-align: center; border-radius: 8px; }
-.cal .day.bare:not(.on) i { background: none; }
+.chain .day.bare:not(.on) i { background: none; }
 .load input:focus { background: var(--fill); }
 .kg { display: flex; align-items: baseline; justify-content: center; }
 .kg input { width: 74px; text-align: right; font: 700 32px/1.2 var(--display); }

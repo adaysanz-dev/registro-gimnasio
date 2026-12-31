@@ -29,6 +29,7 @@ export function crearCuenta({ alPasar, alAcabar }) {
     get enMarcha() { return id !== null; },
     fijar(s) { parar(); total = quedan = s; alPasar(); },
     empezar() { if (id || !total) return; if (!quedan) quedan = total; fin = Date.now() + quedan * 1000; id = setInterval(revisar, 250); alPasar(); },
+    sumar(s) { const q = segundos() + s; parar(); quedan = q; total = Math.max(total, q); this.empezar(); },
     pausar() { quedan = segundos(); parar(); alPasar(); },
     reiniciar() { parar(); quedan = total; alPasar(); },
   };

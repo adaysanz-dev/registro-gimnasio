@@ -20,6 +20,7 @@ Los datos se guardan en el propio móvil. **Si borras el icono puedes perderlos*
 | `index.html` | La página, casi vacía: carga lo demás |
 | `js/app.js` | Las pantallas y lo que hace cada botón |
 | `js/datos.js` | Los datos y los cálculos |
+| `js/sugerencias.js` | Ejercicios habituales de cada grupo |
 | `js/ajustes.js`, `js/almacen.js`, `js/nube.js` | Ajustes, guardado en el móvil y copia en la nube |
 | `js/ui.js`, `js/fechas.js`, `js/cuenta-atras.js`, `js/tema.js` | Piezas comunes |
 | `css/base.css` | Estilo común de Hábitos y Gimnasio |

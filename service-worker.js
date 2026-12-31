@@ -1,6 +1,6 @@
 // Hace que la app abra sin internet. Al publicar cambios hay que subir VERSION:
 // el móvil descarga entonces todos los archivos nuevos de una vez.
-const VERSION = 'v21';
+const VERSION = 'v22';
 const PREFIJO = 'registro-gimnasio-';
 const CACHE = PREFIJO + VERSION;
 const ARCHIVOS = [
@@ -16,6 +16,7 @@ const ARCHIVOS = [
   'js/nube.js',
   'js/sin-conexion.js',
   'js/tema.js',
+  'js/sugerencias.js',
   'js/ui.js',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
