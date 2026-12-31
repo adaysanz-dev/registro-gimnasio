@@ -65,7 +65,6 @@ details .field { margin-top: 0 !important; }
 .weekday.now { font-weight: 700; color: var(--accent-text); }
 .plan { text-align: right; }
 .plan.none { color: var(--muted); }
-.item.check input { width: 24px; height: 24px; accent-color: var(--accent); }
 .edit-ex { background: var(--surface); border-radius: 18px; padding: 12px; margin-bottom: 10px; }
 .sheet .edit-ex .input, .sheet .edit-ex .round { background-color: var(--fill); }
 .edit-ex .field { margin-top: 10px; }
@@ -74,7 +73,7 @@ details .field { margin-top: 0 !important; }
 .edit-ex .round:disabled { opacity: .35; }
 
 .num { font: 650 18px var(--display); white-space: nowrap; }
-.stats { display: flex; margin: 2px 0 18px; gap: 10px; }
+.stats { display: flex; align-items: flex-end; margin: 2px 0 18px; gap: 10px; }
 .stats div { flex: 1; }
 .stats dt { font-size: 14px; color: var(--muted); }
 .stats dd { margin: 0; font: 700 24px/1.2 var(--display); }
@@ -85,3 +84,9 @@ details .field { margin-top: 0 !important; }
 .plot circle { fill: var(--accent-text); }
 .cal .day { height: 38px; font-size: 14px; }
 .cal .chain { --h: 36px; }
+.stats small { font: 500 15px var(--body); color: var(--muted); }
+.template { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 12px 0 0; }
+.template .grow { flex: 1; } .template strong { display: block; font: 650 19px/1.25 var(--display); }
+.template small { display: block; color: var(--muted); font-size: 14px; margin-top: 3px; } .template > svg { color: var(--muted); }
+.suggest { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 6px 0 0; padding: 0 14px 0 10px; border-radius: 20px; background: var(--accent); color: #fff; font-weight: 600; font-size: 15px; }
+.suggest svg.i { width: 18px; height: 18px; }

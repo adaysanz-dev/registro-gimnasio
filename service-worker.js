@@ -1,6 +1,6 @@
 // Hace que la app abra sin internet. Al publicar cambios hay que subir VERSION:
 // el móvil descarga entonces todos los archivos nuevos de una vez.
-const VERSION = 'v22';
+const VERSION = 'v23';
 const PREFIJO = 'registro-gimnasio-';
 const CACHE = PREFIJO + VERSION;
 const ARCHIVOS = [
@@ -9,11 +9,13 @@ const ARCHIVOS = [
   'js/ajustes.js',
   'js/almacen.js',
   'js/app.js',
+  'js/avisos.js',
   'js/config.js',
   'js/cuenta-atras.js',
   'js/datos.js',
   'js/fechas.js',
   'js/nube.js',
+  'js/plantillas.js',
   'js/sin-conexion.js',
   'js/tema.js',
   'js/sugerencias.js',
@@ -38,4 +40,18 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
+});
+
+// Recordatorios enviados por el servidor.
+self.addEventListener('push', (e) => {
+  let m = {};
+  try { m = e.data.json(); } catch { /* aviso sin texto */ }
+  e.waitUntil(self.registration.showNotification(m.titulo || 'Recordatorio', { body: m.texto || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'recordatorio' }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((l) => {
+    const abierta = l.find((c) => c.url.startsWith(self.registration.scope));
+    return abierta ? abierta.focus() : self.clients.openWindow('./index.html');
+  }));
 });

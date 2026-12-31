@@ -1,7 +1,8 @@
 // Pantallas de la app de gimnasio.
-import { abrirHoja, avisar, cabecera, cadena, calendario, cerrarHoja, esc, icon, on, pestanas, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
+import { abrirHoja, avisar, cabecera, cadena, calendario, cerrarHoja, esc, icon, on, pestanas, pintarEn, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
 import { corta, DIAS, diaSemana, hoy, larga, LETRAS, lunesDe, mesDe, SEMANA, sumar } from './fechas.js';
-import { crear, discos, ejercicio, enCurso, evolucion, grupo, gruposDe, guardarSesion, record, series, ultima, vaciarSeries, vacio, valido } from './datos.js';
+import { cardio, crear, discos, ejercicio, enCurso, evolucion, grupo, gruposDe, guardarSesion, record, semanasSeguidas, series, ultima, usarPlantilla, vaciarSeries, vacio, valido, volumen } from './datos.js';
+import { PLANTILLAS } from './plantillas.js';
 import { borrar, escribir, leer } from './almacen.js';
 import { sugerir } from './sugerencias.js';
 import { crearAjustes } from './ajustes.js';
@@ -15,11 +16,14 @@ const datos = () => almacen.datos;
 const guardar = () => { almacen.guardar(); pintar(); };
 const lista = new Intl.ListFormat('es', { type: 'conjunction' });
 const kilos = (n) => `${(Number(n) || 0).toLocaleString('es-ES')} kg`;
+// Cantidad con su unidad: minutos en cardio, kilos en lo demás.
+const carga = (n, ex) => (ex?.mode === 'cardio' ? `${(Number(n) || 0).toLocaleString('es-ES')} min` : Number(n) ? kilos(n) : 'Sin peso');
+const sinEjercicios = () => !datos().categories.some((c) => c.exercises.length);
 const nombre = (ex) => ex.name || 'Sin nombre';
 
 // Grupos añadidos solo para hoy, sin tocar el plan semanal.
 const K_EXTRA = 'gymlog-extra', K_EMPEZADA = 'gymlog-empezada', K_DESCANSO = 'gymlog-descanso', K_BARRA = 'gymlog-barra';
-const subida = (ex) => (ex.step > 0 ? ex.step : 2.5);
+const subida = (ex) => (ex.step > 0 ? ex.step : cardio(ex) ? 5 : 2.5);
 const abiertos = new Set(); // ejercicios terminados que se han vuelto a desplegar
 function extras() { try { const e = JSON.parse(leer(K_EXTRA)); return e?.dia === hoy() ? e.ids : []; } catch { return []; } }
 function gruposHoy() {
@@ -39,21 +43,25 @@ function semana() {
 function tarjeta(ex) {
   const n = series(ex), listo = n > 0 && ex.completedSets >= n, id = esc(ex.id), u = ultima(datos(), ex.id), s = subida(ex);
   // Lo terminado se pliega para dejar a la vista lo siguiente.
-  if (listo && !abiertos.has(ex.id)) return `<button class="ex folded" data-do="desplegar" data-id="${id}"><span class="ok">${icon('check')}</span><span class="grow"><strong>${esc(nombre(ex))}</strong><small>${plural(n, 'serie', 'series')} con ${kilos(ex.weight)}</small></span>${icon('down')}</button>`;
+  if (listo && !abiertos.has(ex.id)) return `<button class="ex folded" data-do="desplegar" data-id="${id}"><span class="ok">${icon('check')}</span><span class="grow"><strong>${esc(nombre(ex))}</strong><small>${cardio(ex) ? carga(ex.weight, ex) : `${plural(n, 'serie', 'series')}, ${carga(ex.weight, ex).toLowerCase()}`}</small></span>${icon('down')}</button>`;
   const pasos = cadena(Array.from({ length: n }, (_, i) => ({ clase: i < ex.completedSets ? 'on' : '', texto: i + 1, attrs: `data-do="serie" data-id="${id}" data-n="${i + 1}" aria-label="Serie ${i + 1}" aria-pressed="${i < ex.completedSets}"` })));
   return `<article class="ex ${listo ? 'ready' : ''}">
     <div class="ex-top"><h3>${esc(nombre(ex))}</h3><button class="round" data-do="evolucion" data-id="${id}" aria-label="Evolución de ${esc(nombre(ex))}">${icon('line')}</button></div>
-    <p class="last">${u ? `Última vez: ${kilos(u.peso)}, ${esc(u.series)}${u.repes ? ` × ${esc(u.repes)}` : ' series'}` : 'Primera vez con este ejercicio'}</p>
-    <div class="load"><button class="round" data-do="peso" data-id="${id}" data-n="${-s}" aria-label="Quitar ${s.toLocaleString('es-ES')} kg">${icon('minus')}</button>
-      <label class="kg"><input type="number" inputmode="decimal" step="any" min="0" value="${ex.weight}" data-change="campo" data-id="${id}" data-c="weight" aria-label="Peso"><span>kg</span></label>
-      <button class="round" data-do="peso" data-id="${id}" data-n="${s}" aria-label="Añadir ${s.toLocaleString('es-ES')} kg">${icon('plus')}</button>
-      <span class="reps"><input type="number" inputmode="numeric" min="0" value="${esc(ex.sets)}" placeholder="–" data-change="campo" data-id="${id}" data-c="sets" aria-label="Series"><i>×</i><input type="number" inputmode="numeric" min="0" value="${esc(ex.repsCount)}" placeholder="–" data-change="campo" data-id="${id}" data-c="repsCount" aria-label="Repeticiones"></span></div>
-    ${n ? pasos : '<p class="hint" style="margin:0">Pon el número de series para poder marcarlas.</p>'}
-    <div class="ex-foot"><input class="note" value="${esc(ex.notes)}" placeholder="Añadir nota" data-change="campo" data-id="${id}" data-c="notes" aria-label="Nota"><button class="raise" data-do="subir" data-id="${id}" aria-pressed="${Boolean(ex.upWeight)}">${icon('raise')}Subir peso</button></div></article>`;
+    <p class="last">${u ? `Última vez: ${carga(u.peso, ex)}${cardio(ex) ? '' : `, ${esc(u.series)}${u.repes ? ` × ${esc(u.repes)}` : ' series'}`}` : 'Primera vez con este ejercicio'}</p>
+    ${ex.upWeight && u && u.peso > 0 && Number(ex.weight) === u.peso ? `<button class="suggest" data-do="peso" data-id="${id}" data-n="${s}">${icon('raise')}Hoy toca subir a ${carga(u.peso + s, ex)}</button>` : ''}
+    <div class="load"><button class="round" data-do="peso" data-id="${id}" data-n="${-s}" aria-label="Quitar ${s.toLocaleString('es-ES')} ${cardio(ex) ? 'min' : 'kg'}">${icon('minus')}</button>
+      <label class="kg"><input type="number" inputmode="decimal" step="any" min="0" value="${ex.weight}" data-change="campo" data-id="${id}" data-c="weight" aria-label="${cardio(ex) ? 'Minutos' : 'Peso'}"><span>${cardio(ex) ? 'min' : 'kg'}</span></label>
+      <button class="round" data-do="peso" data-id="${id}" data-n="${s}" aria-label="Añadir ${s.toLocaleString('es-ES')} ${cardio(ex) ? 'min' : 'kg'}">${icon('plus')}</button>
+      ${cardio(ex) ? '' : `<span class="reps"><input type="number" inputmode="numeric" min="0" value="${esc(ex.sets)}" placeholder="–" data-change="campo" data-id="${id}" data-c="sets" aria-label="Series"><i>×</i><input type="number" inputmode="numeric" min="0" value="${esc(ex.repsCount)}" placeholder="–" data-change="campo" data-id="${id}" data-c="repsCount" aria-label="Repeticiones"></span>`}</div>
+    ${cardio(ex) ? `<button class="btn ${listo ? 'main' : ''}" data-do="serie" data-id="${id}" data-n="1" aria-pressed="${listo}">${listo ? 'Hecho' : 'Marcar como hecho'}</button>` : n ? pasos : '<p class="hint" style="margin:0">Pon el número de series para poder marcarlas.</p>'}
+    <div class="ex-foot"><input class="note" value="${esc(ex.notes)}" placeholder="Añadir nota" data-change="campo" data-id="${id}" data-c="notes" aria-label="Nota"><button class="raise" data-do="subir" data-id="${id}" aria-pressed="${Boolean(ex.upWeight)}">${icon('raise')}${cardio(ex) ? 'Subir tiempo' : 'Subir peso'}</button></div></article>`;
 }
+const tarjetasPlantilla = () => PLANTILLAS.map((p, i) => `<button class="ex template" data-do="plantilla" data-i="${i}"><span class="grow"><strong>${p.nombre}</strong><small>${p.para}</small><small>${p.grupos.map(([g, e]) => `${g}: ${e.length} ejercicios`).join('. ')}</small></span>${icon('next')}</button>`).join('');
 function vistaHoy() {
   const grupos = gruposHoy(), c = enCurso(datos()), hecho = datos().history[hoy()];
   const titulo = grupos.length ? lista.format(grupos.map((g) => g.name)) : hecho ? 'Entrenamiento hecho' : 'Hoy descansas';
+  if (sinEjercicios()) return `<header class="top"><div><h1>Monta tu rutina</h1><p>${larga(hoy())}</p></div></header>
+    <p>Elige un punto de partida. Luego podrás cambiar los días y los ejercicios.</p>${tarjetasPlantilla()}<button class="btn" style="margin-top:14px" data-do="ir" data-a="rutina">Prefiero hacerla desde cero</button>`;
   const otros = datos().categories.length > grupos.length ? '<button class="btn" data-do="otro-grupo">Entrenar otro grupo</button>' : '';
   return `<header class="top"><div><h1>${esc(titulo)}</h1><p>${larga(hoy())}</p></div></header>
     <div class="panel">${semana()}</div>
@@ -70,7 +78,7 @@ function barraDescanso() {
 function vistaRutina() {
   const d = datos();
   return `<header class="top"><h1>Rutina</h1></header>
-    <section class="section" style="margin-top:0"><div class="section-head"><h2>Semana</h2></div><div class="list">${SEMANA.map((n) => {
+    <section class="section" style="margin-top:0"><div class="section-head"><h2>Semana</h2><button class="link" data-do="plantillas">Usar una plantilla</button></div><div class="list">${SEMANA.map((n) => {
       const g = d.categories.filter((c) => d.routine[n].includes(c.id));
       return `<button class="item" data-do="plan" data-d="${n}"><span class="weekday ${n === diaSemana(hoy()) ? 'now' : ''}">${DIAS[n]}</span><span class="grow plan ${g.length ? '' : 'none'}">${g.length ? esc(lista.format(g.map((c) => c.name))) : 'Descanso'}</span>${icon('next', 'end')}</button>`;
     }).join('')}</div></section>
@@ -86,9 +94,9 @@ function htmlGrupo() {
     <section class="section"><div class="section-head"><h2>Ejercicios</h2></div>
     ${c.exercises.map((ex, k) => { const id = esc(ex.id); return `<div class="edit-ex"><div class="ex-top"><input class="input" id="ej-${id}" maxlength="60" value="${esc(ex.name)}" placeholder="Nombre del ejercicio" data-change="campo" data-id="${id}" data-c="name" aria-label="Nombre">
       <button class="round" data-do="orden" data-id="${id}" data-n="-1" aria-label="Subir" ${k ? '' : 'disabled'}>${icon('up')}</button><button class="round" data-do="orden" data-id="${id}" data-n="1" aria-label="Bajar" ${k < c.exercises.length - 1 ? '' : 'disabled'}>${icon('down')}</button></div>
-      <div class="row">${[['weight', 'Peso (kg)', 'decimal'], ['sets', 'Series', 'numeric'], ['repsCount', 'Repes', 'numeric']].map(([campo, t, modo]) => `<label class="field"><span>${t}</span><input class="input" type="number" min="0" step="any" inputmode="${modo}" value="${esc(ex[campo])}" data-change="campo" data-id="${id}" data-c="${campo}"></label>`).join('')}
+      <div class="row">${(cardio(ex) ? [['weight', 'Minutos', 'decimal']] : [['weight', 'Peso (kg)', 'decimal'], ['sets', 'Series', 'numeric'], ['repsCount', 'Repes', 'numeric']]).map(([campo, t, modo]) => `<label class="field"><span>${t}</span><input class="input" type="number" min="0" step="any" inputmode="${modo}" value="${esc(ex[campo])}" data-change="campo" data-id="${id}" data-c="${campo}"></label>`).join('')}
       <button class="round bin" data-do="quitar-ejercicio" data-id="${id}" aria-label="Eliminar ${esc(nombre(ex))}">${icon('trash')}</button></div>
-      <details ${ex.rest || ex.step ? 'open' : ''}><summary>Más opciones</summary><div class="row">${[['rest', 'Descanso (segundos)', 'General'], ['step', 'Cada toque (kg)', '2,5']].map(([campo, t, vacio]) => `<label class="field"><span>${t}</span><input class="input" type="number" min="0" step="any" inputmode="decimal" value="${esc(ex[campo])}" placeholder="${vacio}" data-change="campo" data-id="${id}" data-c="${campo}"></label>`).join('')}</div></details></div>`; }).join('') || '<p class="hint">Todavía no hay ejercicios en este grupo.</p>'}
+      <details ${ex.rest || ex.step ? 'open' : ''}><summary>Más opciones</summary><div class="segments" style="margin-bottom:12px">${[['fuerza', 'Fuerza'], ['cardio', 'Cardio']].map(([m, t]) => `<button data-do="modo" data-id="${id}" data-m="${m}" aria-pressed="${ex.mode === m}">${t}</button>`).join('')}</div><div class="row">${(cardio(ex) ? [['step', 'Cada toque (minutos)', '5']] : [['rest', 'Descanso (segundos)', 'General'], ['step', 'Cada toque (kg)', '2,5']]).map(([campo, t, vacio]) => `<label class="field"><span>${t}</span><input class="input" type="number" min="0" step="any" inputmode="decimal" value="${esc(ex[campo])}" placeholder="${vacio}" data-change="campo" data-id="${id}" data-c="${campo}"></label>`).join('')}</div></details></div>`; }).join('') || '<p class="hint">Todavía no hay ejercicios en este grupo.</p>'}
     <button class="btn main" style="margin-top:12px" data-do="nuevo-ejercicio">Añadir ejercicio</button>
     ${ideas.length ? `<p class="hint" style="margin:18px 4px 8px">O elige uno habitual</p><div class="chips">${ideas.map((x) => `<button data-do="nuevo-ejercicio" data-nombre="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}</section>
     <section class="section"><div class="list">
@@ -100,20 +108,22 @@ const refrescarGrupo = () => { if (gr && grupo(datos(), gr.id)) gr.hoja.pintar(h
 
 // ---------- Historial ----------
 function vistaHistorial() {
-  const cal = calendario(mes, (d) => ({ clase: datos().history[d] ? 'on' : '', extra: `bare ${d === hoy() ? 'today' : ''} ${d > hoy() ? 'next' : ''}`, attrs: datos().history[d] ? `data-do="sesion" data-dia="${d}" aria-label="${larga(d)}, entrenado"` : undefined }));
+  const cal = calendario(mes, (d) => ({ clase: datos().history[d] ? 'on' : '', extra: `bare ${d === hoy() ? 'today' : ''} ${d > hoy() ? 'next' : ''}`, attrs: datos().history[d] ? `data-do="sesion" data-dia="${d}" aria-label="${larga(d)}, entrenado"` : d <= hoy() ? `data-do="dia-vacio" data-dia="${d}" aria-label="${larga(d)}"` : undefined }));
   const dias = Object.keys(datos().history).filter((d) => mesDe(d) === mes && datos().history[d]).sort().reverse();
-  return `<header class="top"><h1>Historial</h1></header><div class="panel">${cal}</div>
+  const kg = volumen(datos().logs.filter((l) => mesDe(l.date) === mes)), sem = semanasSeguidas(datos());
+  return `<header class="top"><h1>Historial</h1></header>
+    <dl class="stats"><div><dt>Este mes</dt><dd>${dias.length}<small> ${dias.length === 1 ? 'día' : 'días'}</small></dd></div><div><dt>Semanas seguidas</dt><dd>${sem}</dd></div>${kg ? `<div><dt>Peso movido</dt><dd>${kg >= 10000 ? `${(kg / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })}<small> t</small>` : `${Math.round(kg).toLocaleString('es-ES')}<small> kg</small>`}</dd></div>` : ''}</dl><div class="panel">${cal}</div>
     <section class="section"><div class="section-head"><h2>${dias.length ? plural(dias.length, 'entrenamiento', 'entrenamientos') : 'Sin entrenamientos este mes'}</h2></div>
     ${dias.length ? `<div class="list">${dias.map((d) => { const l = datos().logs.filter((x) => x.date === d); return `<button class="item" data-do="sesion" data-dia="${d}"><span class="grow">${larga(d)}<small>${l.length ? `${esc(lista.format([...new Set(l.map((x) => x.catName || 'Sin grupo'))]))}, ${plural(l.length, 'ejercicio', 'ejercicios')}` : 'Sin detalle'}</small></span>${icon('next', 'end')}</button>`; }).join('')}</div>` : ''}</section>`;
 }
-function grafica(puntos) {
+function grafica(puntos, ex) {
   const W = 340, H = 150, izq = 40, der = 14, arr = 24, aba = 24;
   const pesos = puntos.map((p) => p.peso), min = Math.min(...pesos), max = Math.max(...pesos), r = max - min || 1;
   const t0 = Date.parse(puntos[0].dia), t1 = Date.parse(puntos.at(-1).dia);
   const x = (p) => izq + ((Date.parse(p.dia) - t0) / (t1 - t0)) * (W - izq - der);
   const y = (v) => (max === min ? H / 2 : H - aba - ((v - min) / r) * (H - arr - aba));
   const ult = puntos.at(-1);
-  return `<svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="De ${kilos(puntos[0].peso)} a ${kilos(ult.peso)}">
+  return `<svg class="plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="De ${carga(puntos[0].peso, ex)} a ${carga(ult.peso, ex)}">
     ${[...new Set([min, max])].map((v) => `<path class="grid" d="M${izq} ${y(v)}H${W - der}"/><text x="${izq - 8}" y="${y(v) + 4}" text-anchor="end">${v.toLocaleString('es-ES')}</text>`).join('')}
     <polyline points="${puntos.map((p) => `${x(p).toFixed(1)},${y(p.peso).toFixed(1)}`).join(' ')}"/>
     ${(puntos.length < 25 ? puntos : [ult]).map((p) => `<circle cx="${x(p).toFixed(1)}" cy="${y(p.peso).toFixed(1)}" r="${p === ult ? 5 : 3}"/>`).join('')}
@@ -125,12 +135,13 @@ const ajustes = crearAjustes({
   app: 'gimnasio', almacen, vacio, valido, pintar: () => pintar(),
   estaVacio: () => !datos().logs.length && !datos().categories.some((c) => c.exercises.length),
   resumen: (d) => `${plural(d.categories.reduce((n, c) => n + c.exercises.length, 0), 'ejercicio', 'ejercicios')} y ${plural(Object.keys(d.history ?? {}).length, 'sesión', 'sesiones')}`,
+  avisoTexto: 'Los días que tengas entrenamiento en tu plan, te llegará un aviso a estas horas si aún no lo has guardado.', horaInicial: '17:00',
 });
 function pintar() {
   diaPintado = hoy();
   const conDescanso = vista === 'hoy' && gruposHoy().some((g) => g.exercises.length);
-  raiz.innerHTML = `<main class="screen ${conDescanso ? 'with-rest' : ''}">${{ hoy: vistaHoy, rutina: vistaRutina, historial: vistaHistorial, ajustes: ajustes.html }[vista]()}</main>${conDescanso ? barraDescanso() : ''}
-    ${pestanas([['hoy', 'weights', 'Hoy'], ['rutina', 'list', 'Rutina'], ['historial', 'calendar', 'Historial'], ['ajustes', 'settings', 'Ajustes']], vista)}`;
+  pintarEn(raiz, `<main class="screen ${conDescanso ? 'with-rest' : ''}">${{ hoy: vistaHoy, rutina: vistaRutina, historial: vistaHistorial, ajustes: ajustes.html }[vista]()}</main>${conDescanso ? barraDescanso() : ''}
+    ${pestanas([['hoy', 'weights', 'Hoy'], ['rutina', 'list', 'Rutina'], ['historial', 'calendar', 'Historial'], ['ajustes', 'settings', 'Ajustes']], vista)}`);
   pintarDescanso(); pantallaEncendida();
 }
 
@@ -162,6 +173,7 @@ document.addEventListener('visibilitychange', pantallaEncendida);
 
 // ---------- Acciones ----------
 let hojaDiscos = null;
+const detalle = (l) => (cardio(l) ? 'Cardio' : `${plural(Number(l.sets) || 0, 'serie', 'series')}${l.repsCount ? ` de ${esc(l.repsCount)}` : ''}`);
 function nuevoGrupo() {
   const c = { id: uid(), name: 'Nuevo grupo', exercises: [] };
   datos().categories.push(c); guardar(); abrirGrupo(c.id);
@@ -179,10 +191,10 @@ on({
     if (!leer(K_EMPEZADA)) escribir(K_EMPEZADA, hoy());
     if (!enCurso(datos()).series) borrar(K_EMPEZADA);
     if (sube && k >= series(ex)) abiertos.delete(id);
-    if (sube) { vibrar(40); descansar(ex); }
+    if (sube) { vibrar(40); if (!cardio(ex)) descansar(ex); }
     const antes = record(datos(), id), esRecord = sube && antes > 0 && ex.weight > antes && leer('gymlog-record') !== `${id}:${ex.weight}`;
     guardar();
-    if (esRecord) { escribir('gymlog-record', `${id}:${ex.weight}`); vibrar([60, 40, 60]); avisar(`Récord en ${nombre(ex)}: ${kilos(ex.weight)} (antes ${kilos(antes)})`, { dura: 4500 }); }
+    if (esRecord) { escribir('gymlog-record', `${id}:${ex.weight}`); vibrar([60, 40, 60]); avisar(`Récord en ${nombre(ex)}: ${carga(ex.weight, ex)} (antes ${carga(antes, ex)})`, { dura: 4500 }); }
   },
   peso: ({ id, n }) => { const { ex } = ejercicio(datos(), id); ex.weight = Math.max(0, Math.round(((Number(ex.weight) || 0) + Number(n)) * 100) / 100); if (n > 0) ex.upWeight = false; guardar(); },
   desplegar: ({ id }) => { abiertos.add(id); pintar(); },
@@ -210,12 +222,12 @@ on({
   terminar: async () => {
     const c = enCurso(datos());
     if (!await preguntar('Terminar entrenamiento', `Se guardarán ${plural(c.series, 'serie', 'series')} de ${plural(c.ejercicios, 'ejercicio', 'ejercicios')} en el historial.`, { si: 'Guardar sesión', no: 'Seguir' })) return;
-    const hechos = datos().categories.flatMap((x) => x.exercises).filter((e) => e.completedSets > 0).map((e) => ({ nombre: nombre(e), series: e.completedSets, repes: e.repsCount, peso: Number(e.weight) || 0, antes: record(datos(), e.id), ult: ultima(datos(), e.id) }));
+    const hechos = datos().categories.flatMap((x) => x.exercises).filter((e) => e.completedSets > 0).map((e) => ({ nombre: nombre(e), mode: e.mode, series: e.completedSets, repes: e.repsCount, peso: Number(e.weight) || 0, antes: record(datos(), e.id), ult: ultima(datos(), e.id) }));
     guardarSesion(datos()); borrar(K_EMPEZADA); borrar(K_EXTRA); abiertos.clear(); acabado = false; cuenta.fijar(general()); guardar(); scrollTo(0, 0);
-    const volumen = hechos.reduce((t, e) => t + e.series * (Number(e.repes) || 0) * e.peso, 0);
-    const cambio = (e) => (e.antes && e.peso > e.antes ? 'Récord' : !e.ult ? 'Primera vez' : e.peso === e.ult.peso ? 'Igual que la última vez' : `${e.peso > e.ult.peso ? '+' : ''}${kilos(Math.round((e.peso - e.ult.peso) * 100) / 100)} que la última vez`);
-    abrirHoja(`${cabecera('Entrenamiento guardado')}<dl class="stats"><div><dt>Ejercicios</dt><dd>${c.ejercicios}</dd></div><div><dt>Series</dt><dd>${c.series}</dd></div>${volumen ? `<div><dt>Peso movido</dt><dd>${kilos(volumen)}</dd></div>` : ''}</dl>
-      <div class="list">${hechos.map((e) => `<div class="item"><span class="grow">${esc(e.nombre)}<small>${cambio(e)}</small></span><b class="num">${kilos(e.peso)}</b></div>`).join('')}</div>
+    const kg = volumen(datos().logs.filter((l) => l.date === hoy()));
+    const cambio = (e) => (e.antes && e.peso > e.antes ? 'Récord' : !e.ult ? 'Primera vez' : e.peso === e.ult.peso ? 'Igual que la última vez' : `${e.peso > e.ult.peso ? '+' : ''}${(Math.round((e.peso - e.ult.peso) * 100) / 100).toLocaleString('es-ES')} ${e.mode === 'cardio' ? 'min' : 'kg'} que la última vez`);
+    abrirHoja(`${cabecera('Entrenamiento guardado')}<dl class="stats"><div><dt>Ejercicios</dt><dd>${c.ejercicios}</dd></div><div><dt>Series</dt><dd>${c.series}</dd></div>${kg ? `<div><dt>Peso movido</dt><dd>${kilos(kg)}</dd></div>` : ''}</dl>
+      <div class="list">${hechos.map((e) => `<div class="item"><span class="grow">${esc(e.nombre)}<small>${cambio(e)}</small></span><b class="num">${carga(e.peso, e)}</b></div>`).join('')}</div>
       <div class="btns"><button class="btn main" data-do="cerrar">Listo</button></div>`);
   },
   'otro-grupo': () => {
@@ -249,7 +261,7 @@ on({
     avisar(`${c.name}: eliminado`, { boton: 'Deshacer', hacer: () => { datos().categories.splice(i, 0, c); datos().routine = rutina; guardar(); } });
   },
   'nuevo-ejercicio': ({ nombre: n = '' }) => {
-    const ex = { id: uid(), name: n, weight: 0, sets: 3, repsCount: 10, completedSets: 0, upWeight: false, notes: '' };
+    const ex = { id: uid(), name: n, weight: 0, sets: 3, repsCount: 10, completedSets: 0, upWeight: false, notes: '', mode: /cardio/i.test(grupo(datos(), gr.id).name) ? 'cardio' : 'fuerza' };
     grupo(datos(), gr.id).exercises.push(ex); almacen.guardar(); refrescarGrupo(); if (!n) document.getElementById(`ej-${ex.id}`).focus();
   },
   orden: ({ id, n }) => { const l = grupo(datos(), gr.id).exercises, i = l.findIndex((e) => e.id === id), j = i + Number(n); [l[i], l[j]] = [l[j], l[i]]; almacen.guardar(); refrescarGrupo(); },
@@ -259,11 +271,38 @@ on({
     avisar(`${nombre(ex)}: eliminado`, { boton: 'Deshacer', hacer: () => { grupo(datos(), c.id)?.exercises.splice(i, 0, ex); guardar(); refrescarGrupo(); } });
   },
 
+  modo: ({ id, m }) => { const { ex } = ejercicio(datos(), id); ex.mode = m; ex.completedSets = 0; almacen.guardar(); refrescarGrupo(); },
+  plantillas: () => abrirHoja(`${cabecera('Usar una plantilla')}<p>Cambiará tu plan semanal. Los grupos que ya tienen ejercicios se conservan.</p>${tarjetasPlantilla()}`),
+  plantilla: ({ i }) => {
+    const antes = structuredClone({ c: datos().categories, r: datos().routine });
+    usarPlantilla(datos(), PLANTILLAS[i]); if (document.querySelector('dialog[open]')) cerrarHoja();
+    vista = 'rutina'; guardar(); scrollTo(0, 0);
+    avisar('Rutina creada. Empieza con poco peso.', { boton: 'Deshacer', dura: 9000, hacer: () => { datos().categories = antes.c; datos().routine = antes.r; guardar(); } });
+  },
+  'dia-vacio': async ({ dia }) => {
+    if (!await preguntar(larga(dia), 'No hay ningún entrenamiento guardado. ¿Entrenaste ese día y se te olvidó apuntarlo?', { si: 'Marcar como entrenado' })) return;
+    datos().history[dia] = true; guardar(); avisar('Día marcado', { boton: 'Deshacer', hacer: () => { delete datos().history[dia]; guardar(); } });
+  },
+  'editar-registro': ({ i }) => {
+    const l = datos().logs[i]; if (!l) return;
+    abrirHoja(`${cabecera(l.name || 'Sin nombre')}<p class="hint" style="margin-top:0">${larga(l.date)}</p><div class="row">${(cardio(l) ? [['weight', 'Minutos']] : [['weight', 'Peso (kg)'], ['sets', 'Series'], ['repsCount', 'Repes']]).map(([c, t]) => `<label class="field"><span>${t}</span><input class="input" id="r-${c}" type="number" min="0" step="any" inputmode="decimal" value="${esc(l[c])}"></label>`).join('')}</div>
+      <div class="btns"><button class="btn danger" data-do="registro-quitar" data-i="${i}">Eliminar</button><button class="btn main" data-do="registro-ok" data-i="${i}">Guardar</button></div>`, { pequena: true });
+  },
+  'registro-ok': ({ i }) => {
+    const l = datos().logs[i], n = (c) => Math.max(0, parseFloat(document.getElementById(`r-${c}`)?.value) || 0);
+    l.weight = n('weight'); if (!cardio(l)) { l.sets = Math.round(n('sets')) || 1; l.repsCount = Math.round(n('repsCount')) || ''; }
+    cerrarHoja(); cerrarHoja(); guardar(); avisar('Registro corregido');
+  },
+  'registro-quitar': ({ i }) => {
+    const [l] = datos().logs.splice(i, 1); cerrarHoja(); cerrarHoja(); guardar();
+    avisar(`${l.name || 'Ejercicio'}: eliminado de la sesión`, { boton: 'Deshacer', hacer: () => { datos().logs.splice(i, 0, l); guardar(); } });
+  },
+
   sesion: ({ dia }) => {
     const m = new Map();
     datos().logs.filter((l) => l.date === dia).forEach((l) => { const k = l.catName || 'Sin grupo'; m.set(k, [...(m.get(k) ?? []), l]); });
-    abrirHoja(`${cabecera(larga(dia))}${[...m].map(([g, ls]) => `<section class="section" style="margin-top:12px"><div class="section-head"><h2>${esc(g)}</h2></div><div class="list">${ls.map((l) => `<button class="item" data-do="evolucion" data-id="${esc(l.id)}" data-nombre="${esc(l.name)}"><span class="grow">${esc(l.name || 'Sin nombre')}<small>${plural(Number(l.sets) || 0, 'serie', 'series')}${l.repsCount ? ` de ${esc(l.repsCount)}` : ''}</small></span><b class="num">${kilos(l.weight)}</b></button>`).join('')}</div></section>`).join('') || '<p class="hint">Este día está marcado como entrenado, pero no tiene ejercicios guardados.</p>'}
-      <button class="btn danger" style="margin-top:20px" data-do="quitar-sesion" data-dia="${dia}">Eliminar sesión</button>`);
+    abrirHoja(`${cabecera(larga(dia))}${[...m].map(([g, ls]) => `<section class="section" style="margin-top:12px"><div class="section-head"><h2>${esc(g)}</h2></div><div class="list">${ls.map((l) => `<button class="item" data-do="editar-registro" data-i="${datos().logs.indexOf(l)}"><span class="grow">${esc(l.name || 'Sin nombre')}<small>${detalle(l)}</small></span><b class="num">${carga(l.weight, l)}</b></button>`).join('')}</div></section>`).join('') || '<p class="hint">Este día está marcado como entrenado, pero no tiene ejercicios guardados.</p>'}
+      ${m.size ? '<p class="hint">Toca un ejercicio para corregirlo.</p>' : ''}<button class="btn danger" style="margin-top:20px" data-do="quitar-sesion" data-dia="${dia}">Eliminar sesión</button>`);
   },
   'quitar-sesion': ({ dia }) => {
     const antes = { logs: datos().logs.filter((l) => l.date === dia), h: datos().history[dia] };
@@ -273,10 +312,10 @@ on({
   evolucion: ({ id, nombre: n }) => {
     const { ex } = ejercicio(datos(), id), p = evolucion(datos(), id), logs = datos().logs.filter((l) => l.id === id).sort((a, b) => b.date.localeCompare(a.date));
     const dif = p.length > 1 ? Math.round((p.at(-1).peso - p[0].peso) * 100) / 100 : 0;
-    abrirHoja(`${cabecera(ex ? nombre(ex) : n || 'Ejercicio')}${!p.length ? '<p class="hint" style="margin-top:0">Aquí verás cómo cambia el peso cuando guardes tu primera sesión con este ejercicio.</p>' : `
-      <dl class="stats"><div><dt>Último peso</dt><dd>${kilos(p.at(-1).peso)}</dd></div><div><dt>Récord</dt><dd>${kilos(Math.max(...p.map((x) => x.peso)))}</dd></div>${p.length > 1 ? `<div><dt>Desde el inicio</dt><dd>${dif > 0 ? '+' : ''}${kilos(dif)}</dd></div>` : ''}</dl>
-      ${ex ? `<button class="btn" style="margin-bottom:14px" data-do="discos" data-id="${esc(id)}">Qué discos poner en la barra</button>` : ''}${p.length > 1 ? `<div class="panel">${grafica(p)}</div>` : '<p class="hint">Con otra sesión verás la gráfica.</p>'}
-      <section class="section"><div class="section-head"><h2>Sesiones</h2></div><div class="list">${logs.map((l) => `<div class="item"><span class="grow">${larga(l.date)}<small>${plural(Number(l.sets) || 0, 'serie', 'series')}${l.repsCount ? ` de ${esc(l.repsCount)}` : ''}</small></span><b class="num">${kilos(l.weight)}</b></div>`).join('')}</div></section>`}`);
+    abrirHoja(`${cabecera(ex ? nombre(ex) : n || 'Ejercicio')}${!p.length ? '<p class="hint" style="margin-top:0">Aquí verás tu evolución cuando guardes tu primera sesión con este ejercicio.</p>' : `
+      <dl class="stats"><div><dt>${ex && cardio(ex) ? 'Último tiempo' : 'Último peso'}</dt><dd>${carga(p.at(-1).peso, ex)}</dd></div><div><dt>Récord</dt><dd>${carga(Math.max(...p.map((x) => x.peso)), ex)}</dd></div>${p.length > 1 ? `<div><dt>Desde el inicio</dt><dd>${dif > 0 ? '+' : ''}${dif.toLocaleString('es-ES')} ${ex && cardio(ex) ? 'min' : 'kg'}</dd></div>` : ''}</dl>
+      ${ex && !cardio(ex) && ex.weight >= 10 ? `<button class="btn" style="margin-bottom:14px" data-do="discos" data-id="${esc(id)}">Qué discos poner en la barra</button>` : ''}${p.length > 1 ? `<div class="panel">${grafica(p, ex)}</div>` : '<p class="hint">Con otra sesión verás la gráfica.</p>'}
+      <section class="section"><div class="section-head"><h2>Sesiones</h2></div><div class="list">${logs.map((l) => `<div class="item"><span class="grow">${larga(l.date)}<small>${detalle(l)}</small></span><b class="num">${carga(l.weight, l)}</b></div>`).join('')}</div></section>`}`);
   },
 });
 
@@ -298,5 +337,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden || dia
 almacen.cargar();
 cuenta.fijar(general());
 pintar(); revisarOlvidado();
-ajustes.nube.sincronizar();
+ajustes.empezar();
 activarSinConexion();

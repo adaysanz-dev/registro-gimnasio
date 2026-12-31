@@ -149,3 +149,13 @@ dialog.sheet-wrap::backdrop { background: var(--shade); }
 .empty .btn { width: auto; }
 
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+.hour { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+.hour .input { flex: 1; font: 650 22px var(--display); }
+.item:disabled { opacity: 1; cursor: default; }
+.switch { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 12px 14px; border-radius: 14px; background: var(--surface); }
+.switch span { flex: 1; } .switch small { display: block; color: var(--muted); font-size: 14px; }
+.switch input, .item.check input { appearance: none; -webkit-appearance: none; flex: none; width: 51px; height: 31px; margin: 0; border-radius: 16px; background: var(--fill); position: relative; transition: background .2s; }
+.switch input::after, .item.check input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .3); transition: translate .2s; }
+.switch input:checked, .item.check input:checked { background: var(--accent); }
+.switch input:checked::after, .item.check input:checked::after { translate: 20px 0; }

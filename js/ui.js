@@ -33,6 +33,10 @@ const TRAZOS = {
   note: '<path d="M5 3h14v12l-6 6H5z"/><path d="M13 21v-6h6"/>',
   cloud: '<path d="M7 19a5 5 0 0 1-.6-10A6 6 0 0 1 18 10.5a4.3 4.3 0 0 1-.5 8.5z"/>',
   exit: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',
+  bell: '<path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7.5-2.5 7.5h17S18 15 18 9"/><path d="M10 20.5a2.3 2.3 0 0 0 4 0"/>',
+  history: '<path d="M4 5v5h5"/><path d="M4.6 14a8 8 0 1 0 1-7.6L4 10"/><path d="M12 8v4.5l3 1.8"/>',
+  key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.5 11.5 8-8M16 7l3 3"/>',
+  moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z"/>',
   edit: '<path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/>',
 };
 export const icon = (nombre, clase = '') => `<svg class="i ${clase}" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS[nombre]}</svg>`;
@@ -50,6 +54,14 @@ document.addEventListener('change', (e) => {
 });
 export const vibrar = (p) => navigator.vibrate?.(p);
 
+// Cambia el contenido sin perder qué botón tenía el foco (lo usan los lectores de pantalla).
+export function pintarEn(el, html) {
+  const a = document.activeElement, dentro = el.contains(a) && a.dataset.do;
+  const igual = dentro && ((b) => ['do', 'id', 'n', 'dia', 'a', 'e'].every((k) => b.dataset[k] === a.dataset[k]));
+  el.innerHTML = html;
+  if (igual) [...el.querySelectorAll('[data-do]')].find(igual)?.focus({ preventScroll: true });
+}
+
 // --- Hojas
 const abiertas = [];
 export function abrirHoja(html, { pequena = false, alCerrar } = {}) {
@@ -60,7 +72,7 @@ export function abrirHoja(html, { pequena = false, alCerrar } = {}) {
   cuerpo.innerHTML = html;
   const hoja = {
     el: cuerpo,
-    pintar(nuevo) { const y = cuerpo.scrollTop; cuerpo.innerHTML = nuevo; cuerpo.scrollTop = y; },
+    pintar(nuevo) { const y = cuerpo.scrollTop; pintarEn(cuerpo, nuevo); cuerpo.scrollTop = y; },
     cerrar() {
       const i = abiertas.indexOf(hoja);
       if (i < 0) return;

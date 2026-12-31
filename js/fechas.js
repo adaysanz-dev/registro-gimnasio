@@ -7,7 +7,9 @@ const dos = (n) => String(n).padStart(2, '0');
 export const aTexto = (d) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 // A mediodía para que el cambio de hora nunca salte de día.
 export const aFecha = (s) => new Date(`${s}T12:00:00`);
-export const hoy = () => aTexto(new Date());
+// Si te acuestas tarde, el día puede cambiar a las 2:00 o a las 4:00 en vez de a medianoche.
+export const corte = () => { try { return Number(localStorage.getItem('dia-corte')) || 0; } catch { return 0; } };
+export const hoy = () => aTexto(new Date(Date.now() - corte() * 3600000));
 export const diaSemana = (s) => aFecha(s).getDay();
 export function sumar(s, n) { const d = aFecha(s); d.setDate(d.getDate() + n); return aTexto(d); }
 export const lunesDe = (s) => sumar(s, -((diaSemana(s) + 6) % 7));

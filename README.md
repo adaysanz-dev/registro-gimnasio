@@ -20,19 +20,22 @@ Los datos se guardan en el propio móvil. **Si borras el icono puedes perderlos*
 | `index.html` | La página, casi vacía: carga lo demás |
 | `js/app.js` | Las pantallas y lo que hace cada botón |
 | `js/datos.js` | Los datos y los cálculos |
-| `js/sugerencias.js` | Ejercicios habituales de cada grupo |
-| `js/ajustes.js`, `js/almacen.js`, `js/nube.js` | Ajustes, guardado en el móvil y copia en la nube |
+| `js/plantillas.js`, `js/sugerencias.js` | Rutinas de partida y ejercicios habituales |
+| `js/ajustes.js`, `js/almacen.js`, `js/nube.js`, `js/avisos.js` | Ajustes, guardado en el móvil, copia en la nube y recordatorios |
 | `js/ui.js`, `js/fechas.js`, `js/cuenta-atras.js`, `js/tema.js` | Piezas comunes |
 | `css/base.css` | Estilo común de Hábitos y Gimnasio |
 | `css/app.css` | Estilo propio de esta app |
 | `service-worker.js` | Permite abrirla sin internet |
-| `supabase/schema.sql` | La base de datos de la nube |
+| `supabase/` | La base de datos de la nube y el servidor de recordatorios |
+| `tests/` | Pruebas de los cálculos |
 
 Los archivos comunes son iguales en [Hábitos](https://github.com/adaysanz-dev/daily-habit-tracker). Si cambias uno, cópialo en el otro repositorio.
 
 ## Hacer cambios
 
 No hay que instalar ni compilar nada. Para probarla en el ordenador: `python -m http.server` y abre http://localhost:8000.
+
+Las pruebas de los cálculos se ejecutan con `node --test tests/*.mjs`.
 
 Al publicar, **sube el número de `VERSION` en `service-worker.js`**. Si no, los móviles seguirán con la versión anterior.
 
@@ -41,6 +44,10 @@ Al publicar, **sube el número de `VERSION` en `service-worker.js`**. Si no, los
 Las dos apps usan el mismo proyecto de [Supabase](https://supabase.com). La conexión está en `js/config.js` y la estructura de la base de datos, en `supabase/schema.sql`.
 
 La clave de `config.js` es pública (*publishable*): lo que protege los datos es Row Level Security, que solo deja a cada usuario ver los suyos. La clave *secret* o *service_role* no debe subirse nunca aquí.
+
+La base de datos guarda cómo estaban los datos al empezar cada día, durante 30 días (Ajustes, Versiones anteriores).
+
+Cada minuto, la base de datos mira si a alguien le toca un recordatorio y, si es así, llama a `supabase/functions/avisos`, que solo avisa cuando queda algo pendiente. Las claves de envío se crean y se quedan en el servidor.
 
 En el plan gratuito, Supabase puede pausar el proyecto tras una semana con poco uso. Los datos siguen en el móvil; para reactivarlo se pulsa «Resume project» en su panel.
 

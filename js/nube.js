@@ -6,7 +6,7 @@ import { borrar, escribir, leer } from './almacen.js';
 export const hayNube = Boolean(SUPABASE_URL && SUPABASE_KEY);
 const json = (k) => { try { return JSON.parse(leer(k)); } catch { return null; } };
 
-export function crearNube({ app, almacen, estaVacio, elegir, alCambiar }) {
+export function crearNube({ app, almacen, estaVacio, elegir, alCambiar, alSincronizar }) {
   const kSesion = `nube-sesion-${app}`, kMeta = `nube-meta-${app}`;
   let sesion = json(kSesion);
   // version: última versión de la nube que tiene este móvil. pendiente: hay cambios sin subir.
@@ -74,7 +74,7 @@ export function crearNube({ app, almacen, estaVacio, elegir, alCambiar }) {
     if (!hayNube || !sesion) return;
     if (ocupada) { repetir = true; return; }
     ocupada = true; clearTimeout(espera); ponEstado('sincronizando');
-    try { let vueltas = 0; do { repetir = false; await ronda(); } while (repetir && ++vueltas < 4); ponEstado('listo'); }
+    try { let vueltas = 0; do { repetir = false; await ronda(); } while (repetir && ++vueltas < 4); ponEstado('listo'); alSincronizar?.(); }
     catch (e) { ponEstado(e.sinRed ? 'sin-red' : e.message); }
     finally { ocupada = false; }
   }
@@ -89,7 +89,25 @@ export function crearNube({ app, almacen, estaVacio, elegir, alCambiar }) {
     window.addEventListener('online', sincronizar);
   }
 
+  // Los enlaces de los correos vuelven a la app con los datos detrás de la almohadilla (#).
+  const vuelta = new URLSearchParams(location.hash.slice(1));
+  const enlace = vuelta.has('error_description') ? { tipo: 'error' } : vuelta.has('access_token') ? { tipo: vuelta.get('type'), acceso: vuelta.get('access_token') } : null;
+  if (enlace) history.replaceState(null, '', location.pathname);
+  const aqui = () => encodeURIComponent(location.origin + location.pathname);
+  const traducir = (e) => {
+    if (e.codigo === 'over_email_send_rate_limit') e.message = 'Se han pedido demasiados correos. Espera una hora y prueba otra vez.';
+    if (e.codigo === 'weak_password') e.message = 'Elige una contraseña más larga o menos común.';
+    if (e.codigo === 'same_password') e.message = 'Esa ya es tu contraseña actual.';
+    if (e.codigo === 'signup_disabled') e.message = 'No se admiten cuentas nuevas. Entra con la que ya tienes.';
+    return e;
+  };
+
   return {
+    enlace,
+    // Petición a la base de datos con la sesión del usuario.
+    async consultar(ruta, opciones = {}) { return pedir(ruta, { ...opciones, acceso: await acceso() }); },
+    async recordar(email) { try { await pedir(`/auth/v1/recover?redirect_to=${aqui()}`, { metodo: 'POST', cuerpo: { email } }); } catch (e) { throw traducir(e); } },
+    async cambiarClave(password, token) { try { await pedir('/auth/v1/user', { metodo: 'PUT', cuerpo: { password }, acceso: token ?? await acceso() }); } catch (e) { throw traducir(e); } },
     get correo() { return sesion?.correo ?? null; },
     get estado() { return estado; },
     get fecha() { return meta.fecha; },
@@ -106,8 +124,8 @@ export function crearNube({ app, almacen, estaVacio, elegir, alCambiar }) {
     },
     // Devuelve true si ya ha entrado, false si falta confirmar el correo.
     async registrar(email, password) {
-      const vuelta = encodeURIComponent(location.origin + location.pathname);
-      const r = await pedir(`/auth/v1/signup?redirect_to=${vuelta}`, { metodo: 'POST', cuerpo: { email, password } });
+      let r;
+      try { r = await pedir(`/auth/v1/signup?redirect_to=${aqui()}`, { metodo: 'POST', cuerpo: { email, password } }); } catch (e) { throw traducir(e); }
       if (!r.access_token) return false;
       ponSesion(r); sincronizar(); return true;
     },
