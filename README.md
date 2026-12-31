@@ -35,12 +35,13 @@ No hay que instalar ni compilar nada. Para probarla en el ordenador: `python -m 
 
 Al publicar, **sube el número de `VERSION` en `service-worker.js`**. Si no, los móviles seguirán con la versión anterior.
 
-## Activar la copia en la nube
+## Copia en la nube
 
-1. Crea un proyecto en [Supabase](https://supabase.com) y ejecuta `supabase/schema.sql` en su SQL Editor. Un mismo proyecto sirve para las dos apps.
-2. Pon la URL del proyecto y la clave pública (*publishable*) en `js/config.js`. Nunca la clave *secret* ni la *service_role*.
-3. En Authentication, añade la dirección de la app a las URL de redirección.
-4. Crea tu cuenta desde Ajustes y después desactiva los registros nuevos en Supabase.
+Las dos apps usan el mismo proyecto de [Supabase](https://supabase.com). La conexión está en `js/config.js` y la estructura de la base de datos, en `supabase/schema.sql`.
+
+La clave de `config.js` es pública (*publishable*): lo que protege los datos es Row Level Security, que solo deja a cada usuario ver los suyos. La clave *secret* o *service_role* no debe subirse nunca aquí.
+
+En el plan gratuito, Supabase puede pausar el proyecto tras una semana con poco uso. Los datos siguen en el móvil; para reactivarlo se pulsa «Resume project» en su panel.
 
 ## Versión anterior
 
