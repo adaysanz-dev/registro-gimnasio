@@ -44,4 +44,4 @@ Al publicar, **sube el número de `VERSION` en `service-worker.js`**. Si no, los
 
 ## Versión anterior
 
-El código original está en la etiqueta `version-1`.
+El código original se puede ver y descargar [aquí](https://github.com/adaysanz-dev/registro-gimnasio/tree/5a0033c04717941f88038a589401ce417061d63e).
