@@ -1,0 +1,67 @@
+/* Estilo propio de Gimnasio */
+:root { --accent: #c4402a; }
+.panel { background: var(--surface); border-radius: 18px; padding: 12px; }
+.with-rest { padding-bottom: calc(var(--tabbar) + 106px); }
+
+.ex { background: var(--surface); border-radius: 18px; padding: 14px; margin-bottom: 10px; }
+.ex-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ex h3 { font: 650 20px/1.2 var(--display); overflow-wrap: anywhere; }
+.ex.ready h3::after { content: ' ✓'; color: var(--accent-text); }
+.load { display: flex; align-items: center; gap: 4px; margin: 8px 0 14px; }
+.load input { border: 0; background: none; outline: none; padding: 0; text-align: center; border-radius: 8px; }
+.cal .day.bare:not(.on) i { background: none; }
+.load input:focus { background: var(--fill); }
+.kg { display: flex; align-items: baseline; justify-content: center; }
+.kg input { width: 74px; text-align: right; font: 700 32px/1.2 var(--display); }
+.kg span { color: var(--muted); margin: 0 6px 0 5px; }
+.reps { margin-left: auto; display: flex; align-items: center; background: var(--fill); border-radius: 12px; padding: 0 4px; }
+.reps input { width: 40px; height: 44px; font: 650 19px var(--display); }
+.reps i { font-style: normal; color: var(--muted); }
+.ex .chain { --h: 44px; max-width: calc(76px * 5); }
+.ex .chain .day { font-size: 17px; max-width: 76px; min-width: 44px; }
+.ex .chain:has(.day:nth-child(8)) { flex-wrap: wrap; row-gap: 6px; }
+.ex-foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.note { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; outline: none; color: var(--muted); border-radius: 8px; padding: 0 2px; }
+.note:focus { color: var(--text); background: var(--fill); padding: 0 10px; }
+.note::placeholder { color: var(--muted); }
+.raise { display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 12px 0 9px; border-radius: 22px; color: var(--muted); font-size: 14px; font-weight: 600; flex: none; }
+.raise svg { width: 18px; height: 18px; }
+.raise[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent-text); }
+.finish { margin-top: 26px; text-align: center; }
+.finish .btn + .btn, .finish .hint + .btn { margin-top: 14px; }
+
+.rest { position: fixed; z-index: 15; left: 50%; translate: -50% 0; bottom: calc(var(--tabbar) + 10px); width: calc(100% - 24px); max-width: 536px; display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 18px; border-radius: 20px; overflow: hidden; background: #14212c; color: #eff4f8; box-shadow: 0 10px 28px rgb(0 0 0 / .26); }
+:root[data-theme='dark'] .rest { background: #2a3c4b; }
+.rest-time { flex: 1; text-align: left; min-height: 44px; }
+.rest-time span { display: block; font-size: 13px; opacity: .78; }
+.rest-time b { font: 700 25px/1.05 var(--display); font-variant-numeric: tabular-nums; }
+.rest .round:not(.main) { background: rgb(255 255 255 / .13); }
+.rest > i { position: absolute; left: 0; bottom: 0; height: 4px; background: #ff8d74; }
+.rest.over, :root[data-theme='dark'] .rest.over { background: var(--accent); color: #fff; }
+.rest.over .main { background: #fff; color: var(--accent); }
+.toast { bottom: calc(var(--tabbar) + 88px); }
+
+.weekday { width: 92px; flex: none; }
+.weekday.now { font-weight: 700; color: var(--accent-text); }
+.plan { text-align: right; }
+.plan.none { color: var(--muted); }
+.item.check input { width: 24px; height: 24px; accent-color: var(--accent); }
+.edit-ex { background: var(--surface); border-radius: 18px; padding: 12px; margin-bottom: 10px; }
+.sheet .edit-ex .input, .sheet .edit-ex .round { background-color: var(--fill); }
+.edit-ex .field { margin-top: 10px; }
+.edit-ex .row { align-items: flex-end; gap: 8px; }
+.edit-ex .bin { flex: none; width: 48px; height: 48px; color: var(--danger); }
+.edit-ex .round:disabled { opacity: .35; }
+
+.num { font: 650 18px var(--display); white-space: nowrap; }
+.stats { display: flex; margin: 2px 0 18px; gap: 10px; }
+.stats div { flex: 1; }
+.stats dt { font-size: 14px; color: var(--muted); }
+.stats dd { margin: 0; font: 700 24px/1.2 var(--display); }
+.plot { width: 100%; display: block; }
+.plot text { fill: var(--muted); font: 500 12px var(--body); }
+.plot .grid { stroke: var(--line); stroke-width: 1; }
+.plot polyline { fill: none; stroke: var(--accent-text); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.plot circle { fill: var(--accent-text); }
+.cal .day { height: 38px; font-size: 14px; }
+.cal .chain { --h: 36px; }
