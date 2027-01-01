@@ -1,10 +1,8 @@
 // Pantallas de la app de gimnasio.
 import { abrirHoja, avisar, avisoInstalar, cabecera, cadena, calendario, cerrarHoja, esc, hayHoja, icon, on, pantallaDeError, pestanas, pintarEn, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
 import { corta, DIAS, diaSemana, hoy, larga, LETRAS, lunesDe, mesDe, SEMANA, sumar } from './fechas.js';
-import { ajustar, calienta, cardio, crear, discos, ejercicio, enCurso, evolucion, grupo, gruposDe, guardarSesion, maximo, otraFila, ponerPeso, record, resumir, resumirRegistro, semanasSeguidas, trabajo, ultima, usarPlantilla, vaciarSeries, vacio, valido, volumen } from './datos.js';
-import { PLANTILLAS } from './plantillas.js';
+import { ajustar, calienta, cardio, crear, discos, ejercicio, enCurso, evolucion, grupo, gruposDe, guardarSesion, maximo, otraFila, ponerPeso, record, resumir, resumirRegistro, semanasSeguidas, trabajo, ultima, vaciarSeries, vacio, valido, volumen } from './datos.js';
 import { borrar, escribir, leer } from './almacen.js';
-import { sugerir } from './sugerencias.js';
 import { crearAjustes } from './ajustes.js';
 import { crearCuenta, mmss, pitar, prepararSonido } from './cuenta-atras.js';
 import { activarSinConexion } from './sin-conexion.js';
@@ -82,17 +80,16 @@ function tarjeta(ex) {
 const empezada = () => { const [dia, t] = (leer(K_EMPEZADA) ?? '').split('|'); return dia ? { dia, t: Number(t) || 0 } : null; };
 const minutos = () => { const e = empezada(); return e?.t && e.dia === hoy() ? Math.min(300, Math.max(1, Math.round((Date.now() - e.t) / 60000))) : 0; };
 
-const tarjetasPlantilla = () => PLANTILLAS.map((p, i) => `<button class="ex template" data-do="plantilla" data-i="${i}"><span class="grow"><strong>${p.nombre}</strong><small>${p.para}</small><small>${p.grupos.map(([g, e]) => `${g}: ${e.length} ejercicios`).join('. ')}</small></span>${icon('next')}</button>`).join('');
 function vistaHoy() {
   const grupos = gruposHoy(), c = enCurso(datos()), hecho = datos().history[hoy()];
   const min = c.series ? minutos() : 0;
   const titulo = grupos.length ? lista.format(grupos.map((g) => g.name)) : hecho ? 'Entrenamiento hecho' : 'Hoy descansas';
-  if (sinEjercicios()) return `<header class="top"><div><h1>Monta tu rutina</h1><p>${larga(hoy())}</p></div></header>
-    ${avisoInstalar()}<p>Elige un punto de partida. Luego podrás cambiar los días y los ejercicios.</p>${tarjetasPlantilla()}<button class="btn" style="margin-top:14px" data-do="ir" data-a="rutina">Prefiero hacerla desde cero</button>`;
-  const otros = datos().categories.length > grupos.length ? '<button class="btn" data-do="otro-grupo">Entrenar otro grupo</button>' : '';
+  if (sinEjercicios()) return `<header class="top"><div><h1>Hoy</h1><p>${larga(hoy())}</p></div></header>${avisoInstalar()}
+    <div class="empty"><h2>Tu rutina está vacía</h2><p>Añade lo que haces cada día de la semana y aquí verás lo que toca.</p><button class="btn main" data-do="ir" data-a="rutina">Crear mi rutina</button></div>`;
+  const vistos = new Set(grupos.map((g) => g.id)), otros = datos().categories.some((c) => c.exercises.length && !vistos.has(c.id)) ? '<button class="btn" data-do="otro-grupo">Entrenar otro grupo</button>' : '';
   return `${avisoInstalar()}<header class="top"><div><h1>${esc(titulo)}</h1><p>${larga(hoy())}${min ? `, llevas ${min} min` : ''}</p></div></header>
     ${c.series ? '' : `<div class="panel" data-k="semana">${semana()}</div>`}
-    ${grupos.map((g) => `<section class="section" data-k="g-${esc(g.id)}"><div class="section-head"><h2>${esc(g.name)}</h2><button class="link" data-do="grupo" data-id="${esc(g.id)}">Editar</button></div>${g.exercises.map(tarjeta).join('') || `<div class="list"><button class="item" data-do="grupo" data-id="${esc(g.id)}">${icon('plus')}<span class="grow">Añadir ejercicios de ${esc(g.name.toLowerCase())}</span></button></div>`}</section>`).join('')}
+    ${grupos.map((g) => `<section class="section" data-k="g-${esc(g.id)}"><div class="section-head"><h2>${esc(g.name)}</h2><button class="link" data-do="ver-rutina" data-id="${esc(g.id)}">Editar</button></div>${g.exercises.map(tarjeta).join('') || `<div class="list">${botonEjercicio(g)}</div>`}</section>`).join('')}
     ${grupos.length ? `<div class="finish">${c.series ? `<button class="btn main" data-do="terminar">Terminar entrenamiento</button><p class="hint">${plural(c.series, 'serie marcada', 'series marcadas')} en ${plural(c.ejercicios, 'ejercicio', 'ejercicios')}</p>` : ''}${otros}</div>`
     : `<div class="empty"><p>${hecho ? 'Ya has guardado la sesión de hoy.' : 'No hay ningún grupo en el plan de hoy.'}</p>${otros}</div>`}`;
 }
@@ -102,36 +99,75 @@ function barraDescanso() {
 }
 
 // ---------- Rutina ----------
-function vistaRutina() {
-  const d = datos();
-  return `<header class="top"><h1>Rutina</h1></header>
-    <section class="section" style="margin-top:0"><div class="section-head"><h2>Semana</h2><button class="link" data-do="plantillas">Usar una plantilla</button></div><div class="list">${SEMANA.map((n) => {
-      const g = d.categories.filter((c) => d.routine[n].includes(c.id));
-      return `<button class="item" data-do="plan" data-d="${n}"><span class="weekday ${n === diaSemana(hoy()) ? 'now' : ''}">${DIAS[n]}</span><span class="grow plan ${g.length ? '' : 'none'}">${g.length ? esc(lista.format(g.map((c) => c.name))) : 'Descanso'}</span>${icon('next', 'end')}</button>`;
-    }).join('')}</div></section>
-    <section class="section"><div class="section-head"><h2>Grupos</h2><button class="link" data-do="nuevo-grupo">Añadir grupo</button></div>
-    ${d.categories.length ? `<div class="list">${d.categories.map((c) => `<button class="item" data-do="grupo" data-id="${esc(c.id)}"><span class="grow">${esc(c.name)}<small>${c.exercises.length ? esc(c.exercises.map(nombre).join(', ')) : 'Sin ejercicios'}</small></span>${icon('next', 'end')}</button>`).join('')}</div>` : '<p class="hint">Crea un grupo muscular para empezar a añadir ejercicios.</p>'}</section>`;
+// Se elige un día arriba y debajo está lo que se hace ese día, listo para cambiarlo ahí mismo.
+let dsel = diaSemana(hoy());
+const diaMin = (n) => DIAS[n].toLowerCase();
+const diasDe = (c) => SEMANA.filter((n) => datos().routine[n].includes(c.id));
+const botonEjercicio = (g) => `<button class="item add" data-k="mas-${esc(g.id)}" data-do="nuevo-ejercicio" data-g="${esc(g.id)}">${icon('plus')}<span class="grow">Añadir ejercicio</span></button>`;
+function bloque(c) {
+  const otros = diasDe(c).filter((n) => n !== dsel);
+  return `<section class="section" data-k="b-${esc(c.id)}" data-bloque="${esc(c.id)}"><div class="section-head"><h2>${esc(c.name)}${otros.length ? `<small>También ${esc(lista.format(otros.map((n) => `el ${diaMin(n)}`)))}</small>` : ''}</h2><button class="round" data-do="grupo" data-id="${esc(c.id)}" aria-label="Opciones de ${esc(c.name)}">${icon('more')}</button></div>
+    <div class="list">${c.exercises.map((ex) => `<button class="item" data-k="i-${esc(ex.id)}" data-do="editar-ejercicio" data-id="${esc(ex.id)}"><span class="grow"><strong>${esc(nombre(ex))}</strong><small>${resumenSeries(ex.filas.filter((f) => !calienta(f)), ex)}</small></span>${icon('next', 'end')}</button>`).join('')}${botonEjercicio(c)}</div></section>`;
 }
+function vistaRutina() {
+  const d = datos(), del = (n) => d.categories.filter((c) => d.routine[n].includes(c.id)), suyos = del(dsel);
+  // Un grupo sin día ni ejercicios no aporta nada, así que no se enseña.
+  const sueltos = d.categories.filter((c) => c.exercises.length && !diasDe(c).length);
+  const hay = SEMANA.some((n) => del(n).length);
+  const semana = cadena(SEMANA.map((n) => { const g = del(n); return { clase: g.length ? 'on' : '', extra: n === dsel ? 'now' : '', texto: LETRAS[n], pie: g.length ? `${esc(g[0].name)}${g.length > 1 ? `<br>+${g.length - 1}` : ''}` : hay ? '' : undefined, attrs: `data-do="dia" data-d="${n}" aria-pressed="${n === dsel}" aria-label="${DIAS[n]}, ${g.length ? esc(lista.format(g.map((c) => c.name))) : 'descanso'}"` }; }));
+  return `<header class="top"><h1>Rutina</h1></header><div class="panel week">${semana}</div>
+    <h2 class="day-title">${DIAS[dsel]}${dsel === diaSemana(hoy()) ? '<small>Hoy</small>' : ''}</h2>
+    ${suyos.map(bloque).join('') || '<p class="rest-day">Día de descanso</p>'}
+    <button class="btn ${suyos.length ? '' : 'main'} add-group" data-do="nuevo-grupo">${suyos.length ? 'Añadir otro grupo' : 'Añadir grupo'}</button>
+    ${sueltos.length ? `<h2 class="day-title">Sin día</h2>${sueltos.map(bloque).join('')}` : ''}`;
+}
+
 let gr = null; // { id, hoja } del grupo abierto
 function htmlGrupo() {
-  const c = grupo(datos(), gr.id), i = datos().categories.indexOf(c), total = datos().categories.length;
-  const ideas = sugerir(c.name).filter((x) => !c.exercises.some((e) => e.name.toLowerCase() === x.toLowerCase()));
+  const c = grupo(datos(), gr.id), suyos = diasDe(c);
   return `${cabecera(c.name)}
-    <label class="field" style="margin-top:0"><span>Nombre del grupo</span><input class="input" maxlength="20" value="${esc(c.name)}" data-change="nombre-grupo"></label>
-    <section class="section"><div class="section-head"><h2>Ejercicios</h2></div>
-    ${c.exercises.map((ex, k) => { const id = esc(ex.id); return `<div class="edit-ex"><div class="ex-top"><input class="input" id="ej-${id}" maxlength="60" value="${esc(ex.name)}" placeholder="Nombre del ejercicio" data-change="campo" data-id="${id}" data-c="name" aria-label="Nombre">
-      <button class="round" data-do="orden" data-id="${id}" data-n="-1" aria-label="Subir" ${k ? '' : 'disabled'}>${icon('up')}</button><button class="round" data-do="orden" data-id="${id}" data-n="1" aria-label="Bajar" ${k < c.exercises.length - 1 ? '' : 'disabled'}>${icon('down')}</button></div>
-      <div class="row">${(cardio(ex) ? [['weight', 'Minutos', 'decimal']] : [['weight', 'Peso (kg)', 'decimal'], ['sets', 'Series', 'numeric'], ['repsCount', 'Repes', 'numeric']]).map(([campo, t, modo]) => `<label class="field"><span>${t}</span><input class="input" type="number" min="0" step="any" inputmode="${modo}" value="${esc(ex[campo])}" data-change="campo" data-id="${id}" data-c="${campo}"></label>`).join('')}
-      <button class="round bin" data-do="quitar-ejercicio" data-id="${id}" aria-label="Eliminar ${esc(nombre(ex))}">${icon('trash')}</button></div>
-      <details ${ex.rest || ex.step ? 'open' : ''}><summary>Más opciones</summary><div class="segments" style="margin-bottom:12px">${[['fuerza', 'Fuerza'], ['cardio', 'Cardio']].map(([m, t]) => `<button data-do="modo" data-id="${id}" data-m="${m}" aria-pressed="${ex.mode === m}">${t}</button>`).join('')}</div><div class="row">${(cardio(ex) ? [['step', 'Cada toque (minutos)', '5']] : [['rest', 'Descanso (segundos)', 'General'], ['step', 'Cada toque (kg)', '2,5']]).map(([campo, t, vacio]) => `<label class="field"><span>${t}</span><input class="input" type="number" min="0" step="any" inputmode="decimal" value="${esc(ex[campo])}" placeholder="${vacio}" data-change="campo" data-id="${id}" data-c="${campo}"></label>`).join('')}</div></details></div>`; }).join('') || '<p class="hint">Todavía no hay ejercicios en este grupo.</p>'}
-    <button class="btn main" style="margin-top:12px" data-do="nuevo-ejercicio">Añadir ejercicio</button>
-    ${ideas.length ? `<p class="hint" style="margin:18px 4px 8px">O elige uno habitual</p><div class="chips">${ideas.map((x) => `<button data-do="nuevo-ejercicio" data-nombre="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}</section>
-    <section class="section"><div class="list">
-      <button class="item" data-do="orden-grupo" data-n="-1" ${i ? '' : 'hidden'}>${icon('up')}<span class="grow">Mover antes en la lista</span></button>
-      <button class="item" data-do="orden-grupo" data-n="1" ${i < total - 1 ? '' : 'hidden'}>${icon('down')}<span class="grow">Mover después en la lista</span></button>
-      <button class="item danger" data-do="quitar-grupo">${icon('trash')}<span class="grow">Eliminar grupo</span></button></div></section>`;
+    <label class="field" style="margin-top:0"><span>Nombre</span><input class="input" maxlength="20" value="${esc(c.name)}" data-change="nombre-grupo"></label>
+    <div class="field"><span>Qué días lo entrenas</span><div class="pick-days">${SEMANA.map((n) => `<button data-do="grupo-dia" data-d="${n}" aria-pressed="${suyos.includes(n)}" aria-label="${DIAS[n]}">${LETRAS[n]}</button>`).join('')}</div></div>
+    <div class="list" style="margin-top:22px"><button class="item" data-do="orden-grupo" data-n="-1">${icon('up')}<span class="grow">Hacerlo antes</span></button>
+      <button class="item" data-do="orden-grupo" data-n="1">${icon('down')}<span class="grow">Hacerlo después</span></button>
+      <button class="item danger" data-do="quitar-grupo">${icon('trash')}<span class="grow">Eliminar grupo</span></button></div>`;
 }
 const refrescarGrupo = () => { if (gr && grupo(datos(), gr.id)) gr.hoja.pintar(htmlGrupo()); };
+
+// Ficha de un ejercicio, para crearlo o cambiarlo.
+let ej = null; // { id, g, modo, hoja }; sin id, es nuevo
+const contador = (id, texto, valor, paso, unidad) => `<div class="dial"><span>${texto}</span>
+  <button class="round" data-do="contar" data-c="${id}" data-n="${-paso}" aria-label="Quitar ${paso.toLocaleString('es-ES')} ${unidad}">${icon('minus')}</button>
+  <input id="${id}" type="number" inputmode="${id === 'e-weight' ? 'decimal' : 'numeric'}" step="any" min="0" value="${esc(valor)}" placeholder="0" aria-label="${texto}">
+  <button class="round" data-do="contar" data-c="${id}" data-n="${paso}" aria-label="Añadir ${paso.toLocaleString('es-ES')} ${unidad}">${icon('plus')}</button></div>`;
+function htmlEjercicio(ex) {
+  const c = ej.modo === 'cardio', oculto = (si) => (si ? 'hidden' : '');
+  return `${cabecera(ej.id ? 'Editar ejercicio' : 'Nuevo ejercicio')}
+    <label class="field" style="margin-top:0"><span>Nombre</span><input class="input" id="e-nombre" maxlength="60" value="${esc(ex.name)}" autocomplete="off" enterkeyhint="done"></label>
+    <div class="segments" style="margin:16px 0 12px">${[['fuerza', 'Series y peso'], ['cardio', 'Tiempo']].map(([m, t]) => `<button data-do="modo" data-m="${m}" aria-pressed="${ej.modo === m}">${t}</button>`).join('')}</div>
+    <div class="panel"><div data-fuerza ${oculto(c)}>${contador('e-sets', 'Series', ex.sets, 1, 'series')}${contador('e-repsCount', 'Repeticiones', ex.repsCount, 1, 'repeticiones')}${contador('e-weight', 'Peso (kg)', c ? '' : ex.weight || '', c ? 2.5 : subida(ex), 'kg')}</div>
+      <div data-cardio ${oculto(!c)}>${contador('e-min', 'Minutos', c ? ex.weight || '' : '', c ? subida(ex) : 5, 'min')}</div></div>
+    <details ${ex.rest || ex.step ? 'open' : ''}><summary>Más opciones</summary><div class="row"><label class="field" data-fuerza ${oculto(c)}><span>Descanso (segundos)</span><input class="input" id="e-rest" type="number" min="0" inputmode="numeric" value="${esc(ex.rest)}" placeholder="General"></label><label class="field"><span>Cada toque de + suma</span><input class="input" id="e-step" type="number" min="0" step="any" inputmode="decimal" value="${esc(ex.step)}" placeholder="${c ? '5' : '2,5'}"></label></div></details>
+    ${ej.id ? `<div class="btns"><button class="btn main" data-do="cerrar">Listo</button></div>
+    <div class="list" style="margin-top:18px"><button class="item" data-do="orden" data-n="-1">${icon('up')}<span class="grow">Hacerlo antes</span></button><button class="item" data-do="orden" data-n="1">${icon('down')}<span class="grow">Hacerlo después</span></button><button class="item danger" data-do="quitar-ejercicio">${icon('trash')}<span class="grow">Eliminar ejercicio</span></button></div>`
+    : '<div class="btns"><button class="btn" data-do="crear-ejercicio" data-otro="1">Añadir y seguir</button><button class="btn main" data-do="crear-ejercicio">Añadir</button></div>'}`;
+}
+// Pasa al ejercicio lo escrito en la ficha. Solo toca lo que ha cambiado, para no igualar series con pesos distintos.
+function aplicarFicha(ex, el, todo) {
+  const campo = (id) => el.querySelector(`#${id}`), nuevoModo = ex.mode !== ej.modo;
+  ex.name = campo('e-nombre').value.trim() || ex.name;
+  if (nuevoModo) ajustar(ex, 'mode', ej.modo);
+  (cardio(ex) ? [['weight', 'e-min']] : [['sets', 'e-sets'], ['repsCount', 'e-repsCount'], ['weight', 'e-weight']]).forEach(([c, id]) => { const i = campo(id); if (todo || nuevoModo || i.value !== i.defaultValue) ajustar(ex, c, i.value); });
+  ['rest', 'step'].forEach((c) => { ex[c] = Math.min(3600, Math.max(0, parseFloat(campo(`e-${c}`).value) || 0)) || null; });
+}
+function abrirFicha(ex, g) {
+  const mia = ej = { id: ex.id, g: g.id, modo: ex.mode };
+  mia.hoja = abrirHoja(htmlEjercicio(ex), { alCerrar: () => {
+    const e = mia.id && ejercicio(datos(), mia.id).ex;
+    if (e) { ej = mia; aplicarFicha(e, mia.hoja.el); guardar(); }
+    ej = null;
+  } });
+}
 
 // ---------- Historial ----------
 function vistaHistorial() {
@@ -217,16 +253,11 @@ function abrirDiscos(id, barra) {
     <div class="field"><span>Peso de la barra</span><div class="segments">${[20, 15, 10].map((x) => `<button data-do="discos" data-id="${esc(id)}" data-barra="${x}" aria-pressed="${b === x}">${x} kg</button>`).join('')}</div></div>`;
   if (barra) hojaDiscos.pintar(html); else hojaDiscos = abrirHoja(html, { pequena: true });
 }
-function nuevoGrupo() {
-  const hay = new Set(datos().categories.map((c) => c.name.toLowerCase())), ideas = ['Pierna', 'Espalda', 'Pecho', 'Hombro', 'Brazo', 'Core', 'Glúteo', 'Cardio'].filter((x) => !hay.has(x.toLowerCase()));
-  abrirHoja(`${cabecera('Nuevo grupo')}${ideas.length ? `<div class="chips">${ideas.map((x) => `<button data-do="crear-grupo" data-nombre="${x}">${x}</button>`).join('')}</div>` : ''}
-    <label class="field"><span>${ideas.length ? 'O escribe otro nombre' : 'Nombre'}</span><input class="input" id="g-nombre" maxlength="20" placeholder="Torso" enterkeyhint="done"></label>
-    <div class="btns"><button class="btn main" data-do="crear-grupo">Crear grupo</button></div>`, { pequena: true });
-}
+const nuevo = (g) => ({ name: '', notes: '', upWeight: false, mode: /cardio/i.test(g.name) ? 'cardio' : 'fuerza', sets: 3, repsCount: 10 });
 function abrirGrupo(id) { gr = { id }; gr.hoja = abrirHoja(htmlGrupo(), { alCerrar: () => { gr = null; pintar(); } }); }
 
 on({
-  ir: ({ a }) => { vista = a; mes = mesDe(hoy()); pintar(); scrollTo(0, 0); },
+  ir: ({ a }) => { vista = a; mes = mesDe(hoy()); dsel = diaSemana(hoy()); pintar(); scrollTo(0, 0); },
   mes: ({ n }) => { mes = sumarMes(mes, Number(n)); pintar(); },
 
   abrir: ({ id }) => { abierto = id; pintar(); },
@@ -277,13 +308,7 @@ on({
     if (o === 'quitar') { ex.filas.splice(i, 1); resumir(ex); elegida.delete(id); guardar(); avisar('Serie quitada', { boton: 'Deshacer', hacer: () => { ex.filas.splice(i, 0, f); resumir(ex); guardar(); } }); }
   },
   discos: ({ id, barra }) => abrirDiscos(id, barra),
-  campo: ({ id, c }, el) => {
-    const { ex } = ejercicio(datos(), id); if (!ex) return;
-    if (c === 'name' || c === 'notes') ex[c] = el.value.trim();
-    else if (c === 'rest' || c === 'step') ex[c] = Math.min(3600, Math.max(0, parseFloat(el.value) || 0)) || null;
-    else ajustar(ex, c, el.value);
-    almacen.guardar();
-  },
+  campo: ({ id }, el) => { const { ex } = ejercicio(datos(), id); if (ex) { ex.notes = el.value.trim(); almacen.guardar(); } },
   terminar: async () => {
     const c = enCurso(datos()), faltan = lineales().reduce((n, e) => n + e.filas.filter((f) => !f.ok).length, 0), min = minutos();
     if (!await preguntar('Terminar entrenamiento', `Se guardarán ${plural(c.series, 'serie', 'series')} de ${plural(c.ejercicios, 'ejercicio', 'ejercicios')}.${faltan ? ` Te quedan ${faltan} sin hacer.` : ''}`, { si: 'Guardar sesión', no: 'Seguir' })) return;
@@ -306,7 +331,7 @@ on({
   },
   'otro-grupo': () => {
     const vistos = new Set(gruposHoy().map((c) => c.id));
-    abrirHoja(`${cabecera('Entrenar otro grupo')}<div class="list">${datos().categories.filter((c) => !vistos.has(c.id)).map((c) => `<button class="item" data-do="usar-grupo" data-id="${esc(c.id)}"><span class="grow">${esc(c.name)}<small>${plural(c.exercises.length, 'ejercicio', 'ejercicios')}</small></span>${icon('plus', 'end')}</button>`).join('')}</div><p class="hint">Solo para hoy. Tu plan semanal no cambia.</p>`);
+    abrirHoja(`${cabecera('Entrenar otro grupo')}<div class="list">${datos().categories.filter((c) => c.exercises.length && !vistos.has(c.id)).map((c) => `<button class="item" data-do="usar-grupo" data-id="${esc(c.id)}"><span class="grow">${esc(c.name)}<small>${plural(c.exercises.length, 'ejercicio', 'ejercicios')}</small></span>${icon('plus', 'end')}</button>`).join('')}</div><p class="hint">Solo para hoy. Tu plan semanal no cambia.</p>`);
   },
   'usar-grupo': ({ id }) => { escribir(K_EXTRA, JSON.stringify({ dia: hoy(), ids: [...extras(), id] })); cerrarHoja(); pintar(); },
 
@@ -318,46 +343,74 @@ on({
   'descanso-fijar': ({ s }) => { escribir(K_DESCANSO, s); acabado = false; cuenta.fijar(Number(s)); cerrarHoja(); },
   'descanso-otro': () => { const s = parseInt(document.getElementById('d-otro').value, 10); if (!(s >= 5 && s <= 3600)) { avisar('Escribe entre 5 y 3600 segundos'); return; } escribir(K_DESCANSO, String(s)); acabado = false; cuenta.fijar(s); cerrarHoja(); },
 
-  plan: ({ d }) => abrirHoja(`${cabecera(DIAS[d])}<div class="list">${datos().categories.map((c) => `<label class="item check"><span class="grow">${esc(c.name)}</span><input type="checkbox" data-change="plan-grupo" data-d="${d}" data-id="${esc(c.id)}" ${datos().routine[d].includes(c.id) ? 'checked' : ''}></label>`).join('') || '<p class="item">Crea primero un grupo muscular.</p>'}</div><p class="hint">Sin nada marcado, es día de descanso.</p>`),
-  'plan-grupo': ({ d, id }, el) => { const r = datos().routine; r[d] = r[d].filter((x) => x !== id); if (el.checked) r[d].push(id); guardar(); },
+  dia: ({ d }) => { dsel = Number(d); pintar(); },
+  'ver-rutina': ({ id }) => {
+    const suyos = diasDe(grupo(datos(), id)), h = diaSemana(hoy());
+    dsel = suyos.includes(h) ? h : suyos[0] ?? h; vista = 'rutina'; pintar(); scrollTo(0, 0);
+    raiz.querySelector(`[data-bloque="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
+  },
 
   grupo: ({ id }) => abrirGrupo(id),
-  'nuevo-grupo': nuevoGrupo,
-  'crear-grupo': ({ nombre: n }) => {
-    const name = n ?? document.getElementById('g-nombre').value.trim();
-    if (!name) { document.getElementById('g-nombre').classList.add('bad'); avisar('Escribe un nombre'); return; }
-    const c = { id: uid(), name, exercises: [] };
-    datos().categories.push(c); cerrarHoja(); guardar(); abrirGrupo(c.id);
+  'nuevo-grupo': () => {
+    const mios = datos().categories.filter((c) => c.exercises.length && !datos().routine[dsel].includes(c.id));
+    abrirHoja(`${cabecera(`Añadir al ${diaMin(dsel)}`)}<label class="field" style="margin-top:0"><span>Nombre del grupo</span><input class="input" id="g-nombre" maxlength="20" autocomplete="off" enterkeyhint="done"></label>
+      <div class="btns"><button class="btn main" data-do="crear-grupo">Crear grupo</button></div>
+      ${mios.length ? `<section class="section"><div class="section-head"><h2>Repetir uno tuyo</h2></div><div class="list">${mios.map((c) => `<button class="item" data-do="repetir-grupo" data-id="${esc(c.id)}"><span class="grow">${esc(c.name)}<small>${plural(c.exercises.length, 'ejercicio', 'ejercicios')}</small></span>${icon('plus', 'end')}</button>`).join('')}</div></section>` : ''}`, { pequena: true });
   },
-  'nombre-grupo': (_, el) => { const c = gr && grupo(datos(), gr.id); if (!c) return; const n = el.value.trim(); if (!n) { el.value = c.name; return; } c.name = n; guardar(); gr.hoja.el.querySelector('h2').textContent = n; },
-  'orden-grupo': ({ n }) => { const l = datos().categories, i = l.findIndex((c) => c.id === gr.id), j = i + Number(n); [l[i], l[j]] = [l[j], l[i]]; guardar(); refrescarGrupo(); avisar(`Ahora está en el puesto ${j + 1} de ${l.length}`); },
+  'crear-grupo': () => {
+    const campo = document.getElementById('g-nombre'), name = campo.value.trim();
+    if (!name) { campo.classList.add('bad'); avisar('Escribe un nombre'); return; }
+    // Si ya hay uno con ese nombre, es el mismo grupo.
+    let c = datos().categories.find((x) => x.name.toLowerCase() === name.toLowerCase());
+    if (!c) { c = { id: uid(), name, exercises: [] }; datos().categories.push(c); }
+    if (!datos().routine[dsel].includes(c.id)) datos().routine[dsel].push(c.id);
+    cerrarHoja(); guardar();
+  },
+  'repetir-grupo': ({ id }) => { datos().routine[dsel].push(id); cerrarHoja(); guardar(); },
+  'grupo-dia': ({ d }) => { const r = datos().routine, { id } = gr; r[d] = r[d].includes(id) ? r[d].filter((x) => x !== id) : [...r[d], id]; guardar(); refrescarGrupo(); },
+  'nombre-grupo': (_, el) => { const c = gr && grupo(datos(), gr.id); if (!c) return; const n = el.value.trim(); if (!n) { el.value = c.name; return; } c.name = n; guardar(); refrescarGrupo(); },
+  // Cambia el puesto entre los grupos que se ven juntos, no entre todos.
+  'orden-grupo': ({ n }) => {
+    const l = datos().categories, c = grupo(datos(), gr.id), dia = datos().routine[dsel], juntos = dia.includes(c.id) ? l.filter((x) => dia.includes(x.id)) : l.filter((x) => x.exercises.length && !diasDe(x).length);
+    const otro = juntos[juntos.indexOf(c) + Number(n)];
+    if (!otro) { avisar(n < 0 ? 'Ya es el primero' : 'Ya es el último'); return; }
+    const i = l.indexOf(c), j = l.indexOf(otro); [l[i], l[j]] = [l[j], l[i]]; guardar(); avisar(`Ahora va ${n < 0 ? 'antes' : 'después'} de ${otro.name}`);
+  },
   'quitar-grupo': async () => {
     const { id } = gr, c = grupo(datos(), id);
-    if (!await preguntar('Eliminar grupo', `Se borrará «${c.name}» con ${plural(c.exercises.length, 'ejercicio', 'ejercicios')}. Las sesiones guardadas se conservan.`, { si: 'Eliminar', peligro: true })) return;
+    if (c.exercises.length && !await preguntar('Eliminar grupo', `Se borrará «${c.name}» con ${plural(c.exercises.length, 'ejercicio', 'ejercicios')}. Las sesiones guardadas se conservan.`, { si: 'Eliminar', peligro: true })) return;
     const i = datos().categories.indexOf(c), rutina = structuredClone(datos().routine);
     datos().categories.splice(i, 1);
     for (const d in datos().routine) datos().routine[d] = datos().routine[d].filter((x) => x !== id);
     almacen.guardar(); cerrarHoja();
     avisar(`${c.name}: eliminado`, { boton: 'Deshacer', hacer: () => { datos().categories.splice(i, 0, c); datos().routine = rutina; guardar(); } });
   },
-  'nuevo-ejercicio': ({ nombre: n = '' }) => {
-    const ex = ajustar({ id: uid(), name: n, notes: '', upWeight: false }, 'mode', /cardio/i.test(grupo(datos(), gr.id).name) ? 'cardio' : 'fuerza');
-    grupo(datos(), gr.id).exercises.push(ex); almacen.guardar(); refrescarGrupo(); if (!n) document.getElementById(`ej-${ex.id}`).focus();
-  },
-  orden: ({ id, n }) => { const l = grupo(datos(), gr.id).exercises, i = l.findIndex((e) => e.id === id), j = i + Number(n); [l[i], l[j]] = [l[j], l[i]]; almacen.guardar(); refrescarGrupo(); },
-  'quitar-ejercicio': ({ id }) => {
-    const { c, ex } = ejercicio(datos(), id), i = c.exercises.indexOf(ex);
-    c.exercises.splice(i, 1); almacen.guardar(); refrescarGrupo();
-    avisar(`${nombre(ex)}: eliminado`, { boton: 'Deshacer', hacer: () => { grupo(datos(), c.id)?.exercises.splice(i, 0, ex); guardar(); refrescarGrupo(); } });
-  },
 
-  modo: ({ id, m }) => { const { ex } = ejercicio(datos(), id); if (ex.mode !== m) ajustar(ex, 'mode', m); almacen.guardar(); refrescarGrupo(); },
-  plantillas: () => abrirHoja(`${cabecera('Usar una plantilla')}<p>Cambiará tu plan semanal. Los grupos que ya tienen ejercicios se conservan.</p>${tarjetasPlantilla()}`),
-  plantilla: ({ i }) => {
-    const antes = structuredClone({ c: datos().categories, r: datos().routine });
-    usarPlantilla(datos(), PLANTILLAS[i]); if (hayHoja()) cerrarHoja();
-    vista = 'rutina'; guardar(); scrollTo(0, 0);
-    avisar('Rutina creada. Empieza con poco peso.', { boton: 'Deshacer', dura: 9000, hacer: () => { datos().categories = antes.c; datos().routine = antes.r; guardar(); } });
+  'nuevo-ejercicio': ({ g }) => { const c = grupo(datos(), g); abrirFicha(nuevo(c), c); },
+  'editar-ejercicio': ({ id }) => { const { c, ex } = ejercicio(datos(), id); abrirFicha(ex, c); },
+  'crear-ejercicio': ({ otro }) => {
+    const { el } = ej.hoja, campo = el.querySelector('#e-nombre');
+    if (!campo.value.trim()) { campo.classList.add('bad'); campo.focus(); avisar('Escribe el nombre del ejercicio'); return; }
+    const ex = ajustar({ id: uid(), name: '', notes: '', upWeight: false }, 'mode', ej.modo);
+    aplicarFicha(ex, el, true); grupo(datos(), ej.g).exercises.push(ex);
+    if (!otro) cerrarHoja();
+    guardar();
+    if (otro) { campo.value = ''; campo.classList.remove('bad'); ['e-weight', 'e-min'].forEach((i) => { el.querySelector(`#${i}`).value = ''; }); campo.focus(); avisar(`${nombre(ex)}: añadido`); }
+  },
+  contar: ({ c, n }) => { const i = document.getElementById(c); i.value = Math.min(c === 'e-sets' ? 20 : 999, Math.max(0, Math.round(((parseFloat(i.value) || 0) + Number(n)) * 100) / 100)) || ''; vibrar(5); },
+  modo: ({ m }, el) => {
+    ej.modo = m; el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === el));
+    ej.hoja.el.querySelectorAll('[data-fuerza]').forEach((x) => { x.hidden = m === 'cardio'; }); ej.hoja.el.querySelectorAll('[data-cardio]').forEach((x) => { x.hidden = m !== 'cardio'; });
+  },
+  orden: ({ n }) => {
+    const l = grupo(datos(), ej.g).exercises, i = l.findIndex((e) => e.id === ej.id), j = i + Number(n);
+    if (!l[j]) { avisar(n < 0 ? 'Ya es el primero' : 'Ya es el último'); return; }
+    const otro = l[j]; [l[i], l[j]] = [l[j], l[i]]; guardar(); avisar(`Ahora va ${n < 0 ? 'antes' : 'después'} de ${nombre(otro)}`);
+  },
+  'quitar-ejercicio': () => {
+    const { c, ex } = ejercicio(datos(), ej.id), i = c.exercises.indexOf(ex);
+    c.exercises.splice(i, 1); cerrarHoja(); guardar();
+    avisar(`${nombre(ex)}: eliminado`, { boton: 'Deshacer', hacer: () => { grupo(datos(), c.id)?.exercises.splice(i, 0, ex); guardar(); } });
   },
   'dia-vacio': async ({ dia }) => {
     if (!await preguntar(larga(dia), 'No hay ningún entrenamiento guardado. ¿Entrenaste ese día y se te olvidó apuntarlo?', { si: 'Marcar como entrenado' })) return;

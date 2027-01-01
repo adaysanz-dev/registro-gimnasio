@@ -1,11 +1,9 @@
 // Datos del gimnasio y cálculos. Aquí no hay nada de pantalla.
-import { crearAlmacen, uid } from './almacen.js';
+import { crearAlmacen } from './almacen.js';
 import { diaSemana, hoy, lunesDe, sumar } from './fechas.js';
 
-const GRUPOS = ['Pierna', 'Espalda', 'Pecho', 'Hombro', 'Brazo', 'Cardio'];
-
 export const valido = (d) => Boolean(d) && Array.isArray(d.categories) && d.categories.every((c) => c && c.id && Array.isArray(c.exercises));
-export const vacio = () => ({ categories: GRUPOS.map((name) => ({ id: uid(), name, exercises: [] })), history: {}, routine: {}, logs: [] });
+export const vacio = () => ({ categories: [], history: {}, routine: {}, logs: [] });
 
 // Cada ejercicio tiene una lista de series (filas): { w: peso o minutos, r: repeticiones, t: 'w' si es de
 // calentamiento, ok: hecha hoy }. Al guardar la sesión se quedan como punto de partida para la próxima.
@@ -124,15 +122,4 @@ export function semanasSeguidas(d) {
   return n;
 }
 
-// Sustituye los grupos vacíos y el plan semanal por los de una plantilla. Lo que ya tenga ejercicios se conserva.
-export function usarPlantilla(d, p) {
-  const nuevos = p.grupos.map(([name, ejercicios]) => ({
-    id: uid(), name,
-    exercises: ejercicios.map(([n, sets, reps]) => ({ id: uid(), name: n, weight: 0, sets, repsCount: reps, completedSets: 0, upWeight: false, notes: '', mode: 'fuerza' })),
-  }));
-  d.categories = [...nuevos, ...d.categories.filter((c) => c.exercises.length)];
-  for (let i = 0; i < 7; i++) d.routine[i] = [];
-  Object.entries(p.dias).forEach(([dia, i]) => { d.routine[dia] = [nuevos[i].id]; });
-  normalizar(d);
-}
 export const crear = (alFallar) => crearAlmacen({ clave: 'gymlog-data', vacio, normalizar, valido, alFallar });

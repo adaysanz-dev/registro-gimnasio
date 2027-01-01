@@ -22,7 +22,6 @@ test('el modo sin conexión guarda todos los archivos', () => {
 
 hoyEs('2026-12-31'); // jueves
 const d = await import('../js/datos.js');
-const { PLANTILLAS } = await import('../js/plantillas.js');
 const { mensaje } = await import('../supabase/functions/avisos/mensaje.js');
 
 test('discos por lado', () => {
@@ -30,16 +29,7 @@ test('discos por lado', () => {
   assert.deepEqual(d.discos(61, 20), { lado: [20], falta: 1 });
   assert.equal(d.discos(15, 20), null);
 });
-test('las plantillas no borran grupos con ejercicios', () => {
-  for (const p of PLANTILLAS) {
-    const datos = d.normalizar(d.vacio());
-    datos.categories[0].exercises.push({ id: 'x', name: 'Mío', weight: 10, sets: 3 });
-    d.usarPlantilla(datos, p);
-    assert.equal(datos.categories.length, p.grupos.length + 1);
-    assert.equal(Object.values(datos.routine).filter((r) => r.length).length, Object.keys(p.dias).length);
-    assert.ok(d.valido(datos));
-  }
-});
+test('se empieza sin nada puesto', () => assert.deepEqual(d.normalizar(d.vacio()).categories, []));
 test('guardar sesión: apunta lo hecho, vacía las series y el cardio no suma kilos', () => {
   const datos = d.normalizar({ categories: [{ id: 'c', name: 'Pierna', exercises: [{ id: 'a', name: 'S', weight: 40, sets: 3, repsCount: 10, completedSets: 2 }, { id: 'b', name: 'C', weight: 20, mode: 'cardio', completedSets: 1 }, { id: 'e', name: 'N', weight: 5, sets: 3 }] }] });
   d.guardarSesion(datos);

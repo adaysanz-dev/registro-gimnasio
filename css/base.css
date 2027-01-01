@@ -126,7 +126,7 @@ input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-app
 .chain .day.today:not(.on) i { box-shadow: inset 0 0 0 2px var(--text); color: var(--text); }
 .chain .day.next i { opacity: .55; }
 .chain .day i { transition: background-color .25s, color .2s, box-shadow .2s; }
-.chain .day.join::before, .chain .day.thin::before { content: ''; position: absolute; top: calc(50% - var(--h) / 2); right: 50%; transform-origin: right; animation: une .3s ease-out; width: 100%; background: var(--c); height: var(--h); }
+.chain .day.join::before, .chain .day.thin::before { content: ''; pointer-events: none; position: absolute; top: calc(50% - var(--h) / 2); right: 50%; transform-origin: right; animation: une .3s ease-out; width: 100%; background: var(--c); height: var(--h); }
 .chain .day.thin::before { height: 4px; top: calc(50% - 2px); opacity: .5; }
 @keyframes une { from { transform: scaleX(0); } }
 

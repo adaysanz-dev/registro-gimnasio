@@ -71,16 +71,26 @@ details .field { margin-top: 0 !important; }
 .rest.over .main { background: #fff; color: var(--accent); }
 :root:has(.rest) .toast { bottom: calc(var(--tabbar) + 88px); }
 
-.weekday { width: 92px; flex: none; }
-.weekday.now { font-weight: 700; color: var(--accent-text); }
-.plan { text-align: right; }
-.plan.none { color: var(--muted); }
-.edit-ex { background: var(--surface); border-radius: 18px; padding: 12px; margin-bottom: 10px; }
-.sheet .edit-ex .input, .sheet .edit-ex .round { background-color: var(--fill); }
-.edit-ex .field { margin-top: 10px; }
-.edit-ex .row { align-items: flex-end; gap: 8px; }
-.edit-ex .bin { flex: none; width: 48px; height: 48px; color: var(--danger); }
-.edit-ex .round:disabled { opacity: .35; }
+/* Rutina */
+.week .chain { --h: 38px; }
+.week .day { height: auto; align-content: start; gap: 9px; padding: 5px 0 2px; }
+.week .day.join::before { top: 5px; }
+.week .day small { width: 100%; padding: 0 1px; overflow: hidden; text-overflow: ellipsis; text-align: center; font: 500 min(11.5 * var(--u), 13px)/1.25 var(--body); color: var(--muted); white-space: nowrap; }
+.week .day.now i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--text) !important; }
+.week .day.now small { color: var(--text); font-weight: 650; }
+.day-title { font: 700 calc(26 * var(--u))/1.15 var(--display); margin: 26px 4px 0; display: flex; align-items: baseline; gap: 10px; }
+.day-title small { font: 600 calc(15 * var(--u)) var(--body); color: var(--accent-text); }
+.day-title + .section { margin-top: 12px; }
+.section-head h2 small { display: block; font: 500 calc(14 * var(--u)) var(--body); color: var(--muted); margin-top: 2px; }
+.rest-day { color: var(--muted); margin: 6px 4px 18px; }
+.item strong { font-weight: 600; }
+.item.add { color: var(--accent-text); font-weight: 600; }
+.add-group { margin-top: 20px; }
+.sheet .panel .round { background-color: var(--fill); }
+.sheet .dial input { background: none; }
+.pick-days { display: flex; justify-content: space-between; gap: 4px; }
+.pick-days button { width: 44px; height: 44px; border-radius: 50%; background: var(--surface); font: 600 min(15 * var(--u), 18px) var(--display); }
+.pick-days button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 
 .num { font: 650 calc(18 * var(--u)) var(--display); white-space: nowrap; }
 .stats { display: flex; align-items: flex-end; margin: 2px 0 18px; gap: 10px; }
@@ -95,10 +105,6 @@ details .field { margin-top: 0 !important; }
 .cal .day { height: 44px; font-size: min(14 * var(--u), 17px); }
 .cal .chain { --h: 36px; }
 .stats small { font: 500 calc(15 * var(--u)) var(--body); color: var(--muted); }
-.template { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 12px 0 0; }
-.template .grow { flex: 1; } .template strong { display: block; font: 650 calc(19 * var(--u))/1.25 var(--display); }
-.template small { display: block; color: var(--muted); font-size: calc(14 * var(--u)); margin-top: 3px; } .template > svg { color: var(--muted); }
 .suggest { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 6px 0 0; padding: 0 14px 0 10px; border-radius: 20px; background: var(--accent); color: #fff; font-weight: 600; font-size: calc(15 * var(--u)); }
 .suggest svg.i { width: 18px; height: 18px; }
-.big-text .weekday { width: auto; } .big-text .plan { text-align: right; }
 .big-text .dial { flex-wrap: wrap; justify-content: space-between; } .big-text .dial > span { flex: 1 1 100%; }
