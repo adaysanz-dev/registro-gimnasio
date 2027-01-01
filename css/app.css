@@ -23,15 +23,15 @@
 .plates [data-p="10"] { --s: 108px; background: #178a54; }
 .plates [data-p="5"] { --s: 84px; background: #fff; color: #14212c; box-shadow: inset 0 0 0 2px #9aabba; }
 .plates [data-p="2.5"] { --s: 68px; } .plates [data-p="1.25"] { --s: 56px; }
-details summary { min-height: 40px; display: flex; align-items: center; margin-top: 6px; color: var(--accent-text); font-size: calc(15 * var(--u)); font-weight: 600; cursor: pointer; list-style: none; }
+details summary { min-height: 44px; display: flex; align-items: center; margin-top: 6px; color: var(--accent-text); font-size: calc(15 * var(--u)); font-weight: 600; cursor: pointer; list-style: none; }
 details summary::-webkit-details-marker { display: none; }
 details .field { margin-top: 0 !important; }
-.rest .round { font: 700 calc(15 * var(--u)) var(--display); }
+.rest .round { font: 700 min(15 * var(--u), 17px) var(--display); }
 .chain .day.bare:not(.on) i { background: none; }
 .ex.open { padding: 16px 14px 10px; animation: abre .32s ease-out; }
 @keyframes abre { from { opacity: .3; transform: translateY(-6px); } }
 .ex-name { flex: 1; min-width: 0; text-align: left; min-height: 44px; }
-.ok.pend { background: var(--fill); color: var(--muted); font: 650 14px var(--display); }
+.ok.pend { background: var(--fill); color: var(--muted); font: 650 min(14 * var(--u), 15px) var(--display); }
 .up { color: var(--accent-text); } .up svg { width: 20px; }
 .sets { display: flex; align-items: flex-start; gap: 4px; margin: 6px -4px 6px; overflow-x: auto; scrollbar-width: none; padding: 7px 0 3px; }
 .sets .day.join::before { top: 0; }
@@ -42,7 +42,7 @@ details .field { margin-top: 0 !important; }
 .sets .day.now i { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--text) !important; }
 .sets .day.now small { color: var(--text); font-weight: 650; }
 .sets .day.warm:not(.on) i { background: none; box-shadow: inset 0 0 0 2px var(--line); }
-.add-set { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--accent-text); }
+.add-set { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; color: var(--accent-text); }
 .dial { display: flex; align-items: center; min-height: 60px; gap: 4px; }
 .dial > span { flex: 1; min-width: 0; color: var(--muted); font-size: calc(15 * var(--u)); }
 .dial .round { width: 48px; height: 48px; }
@@ -92,7 +92,7 @@ details .field { margin-top: 0 !important; }
 .plot .grid { stroke: var(--line); stroke-width: 1; }
 .plot polyline { fill: none; stroke: var(--accent-text); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .plot circle { fill: var(--accent-text); }
-.cal .day { height: 38px; font-size: calc(14 * var(--u)); }
+.cal .day { height: 44px; font-size: min(14 * var(--u), 17px); }
 .cal .chain { --h: 36px; }
 .stats small { font: 500 calc(15 * var(--u)) var(--body); color: var(--muted); }
 .template { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 12px 0 0; }
@@ -100,3 +100,5 @@ details .field { margin-top: 0 !important; }
 .template small { display: block; color: var(--muted); font-size: calc(14 * var(--u)); margin-top: 3px; } .template > svg { color: var(--muted); }
 .suggest { display: flex; align-items: center; gap: 6px; min-height: 40px; margin: 6px 0 0; padding: 0 14px 0 10px; border-radius: 20px; background: var(--accent); color: #fff; font-weight: 600; font-size: calc(15 * var(--u)); }
 .suggest svg.i { width: 18px; height: 18px; }
+.big-text .weekday { width: auto; } .big-text .plan { text-align: right; }
+.big-text .dial { flex-wrap: wrap; justify-content: space-between; } .big-text .dial > span { flex: 1 1 100%; }

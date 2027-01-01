@@ -10,6 +10,14 @@
     var meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.content = oscuro ? '#0d161e' : '#edf1f4';
   }
+  // Marca cuándo la letra del sistema es muy grande, para cambiar la disposición.
+  function letra() {
+    var px = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    document.documentElement.classList.toggle('big-text', px >= 22);
+  }
+  addEventListener('load', letra);
+  addEventListener('resize', letra);
+  document.addEventListener('visibilitychange', letra);
   sistema.addEventListener('change', aplicar);
   window.tema = {
     actual: guardado,
