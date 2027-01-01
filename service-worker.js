@@ -1,6 +1,6 @@
 // Hace que la app abra sin internet. Al publicar cambios hay que subir VERSION:
 // el móvil descarga entonces todos los archivos nuevos de una vez.
-const VERSION = '3.1';
+const VERSION = '3.2';
 const PREFIJO = 'registro-gimnasio-';
 const CACHE = PREFIJO + VERSION;
 const ARCHIVOS = [

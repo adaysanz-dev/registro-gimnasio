@@ -56,18 +56,8 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-change]');
   if (el) acciones[el.dataset.change]?.(el.dataset, el, e);
 });
-// Golpecito al tocar. El iPhone no deja vibrar a las webs, pero sí da un toque al mover un interruptor.
-let interruptor;
-export function vibrar(p) {
-  if (navigator.vibrate) { navigator.vibrate(p); return; }
-  if (!interruptor) {
-    interruptor = document.createElement('label');
-    interruptor.hidden = true; interruptor.setAttribute('aria-hidden', 'true');
-    interruptor.innerHTML = '<input type="checkbox" switch tabindex="-1">';
-    document.body.append(interruptor);
-  }
-  interruptor.click();
-}
+// Vibración corta, en los móviles que la permiten (el iPhone no).
+export const vibrar = (p) => navigator.vibrate?.(p);
 
 // --- Pintar: cambia solo lo que es distinto. Así se ven las transiciones y no se pierde el foco ni lo escrito.
 const clave = (n) => (n.nodeType === 1 && (n.id || n.dataset.k)) || '';
@@ -109,10 +99,27 @@ addEventListener('scroll', () => document.documentElement.classList.toggle('scro
 const abiertas = [];
 const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
 export const hayHoja = () => abiertas.length > 0;
+// El teclado del iPhone tapa la página sin encogerla: la hoja se coloca en la parte que queda a la vista.
+const ventana = window.visualViewport;
+function ajustarTeclado() {
+  const raiz = document.documentElement, tapado = innerHeight - ventana.height > 120;
+  raiz.classList.toggle('keyboard', tapado);
+  if (!tapado) return;
+  raiz.style.setProperty('--visible-alto', `${ventana.height}px`);
+  raiz.style.setProperty('--visible-arriba', `${ventana.offsetTop}px`);
+  const a = document.activeElement;
+  if (a?.closest('.sheet')) a.scrollIntoView({ block: 'nearest' });
+}
+ventana?.addEventListener('resize', ajustarTeclado);
+ventana?.addEventListener('scroll', ajustarTeclado);
+
 export function abrirHoja(html, { pequena = false, alCerrar } = {}) {
   const dlg = document.createElement('dialog');
   dlg.className = 'sheet-wrap';
-  dlg.innerHTML = `<div class="sheet ${pequena ? 'small' : ''}" tabindex="-1" autofocus></div>`;
+  dlg.innerHTML = `<div class="sheet ${pequena ? 'small' : ''}"></div>`;
+  // El foco va al marco, que ocupa toda la pantalla. Si fuera a la hoja, que empieza fuera, el iPhone
+  // desplazaría el marco para enseñarla y se vería salir por arriba.
+  dlg.autofocus = true; dlg.tabIndex = -1;
   const cuerpo = dlg.firstElementChild;
   cuerpo.innerHTML = html;
   let bajada = 0;
@@ -123,6 +130,7 @@ export function abrirHoja(html, { pequena = false, alCerrar } = {}) {
       const i = abiertas.indexOf(hoja);
       if (i < 0) return;
       abiertas.splice(i, 1);
+      if (!abiertas.length) document.documentElement.classList.remove('with-sheet');
       // Si había un campo a medias, que guarde antes de desaparecer.
       if (cuerpo.contains(document.activeElement)) document.activeElement.blur();
       dlg.close();
@@ -151,7 +159,16 @@ export function abrirHoja(html, { pequena = false, alCerrar } = {}) {
   cuerpo.addEventListener('touchcancel', soltar);
   document.body.append(dlg);
   abiertas.push(hoja);
+  document.documentElement.classList.add('with-sheet');
   dlg.showModal();
+  dlg.focus({ preventScroll: true });
+  dlg.scrollTop = 0;
+  if (!sinMovimiento.matches) {
+    // Se queda abajo hasta que la animación arranca de verdad; si no, a veces parpadea ya colocada.
+    cuerpo.style.transform = 'translate3d(0, 100%, 0)';
+    const quitar = () => { cuerpo.style.transform = ''; };
+    cuerpo.animate([{ transform: 'translate3d(0, 100%, 0)' }, { transform: 'translate3d(0, 0, 0)' }], { duration: 340, easing: 'cubic-bezier(.22, .9, .3, 1)' }).ready.then(quitar, quitar);
+  }
   return hoja;
 }
 export const cerrarHoja = () => abiertas.at(-1)?.cerrar();

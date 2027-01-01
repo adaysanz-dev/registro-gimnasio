@@ -218,9 +218,10 @@ function abrirDiscos(id, barra) {
   if (barra) hojaDiscos.pintar(html); else hojaDiscos = abrirHoja(html, { pequena: true });
 }
 function nuevoGrupo() {
-  const c = { id: uid(), name: 'Nuevo grupo', exercises: [] };
-  datos().categories.push(c); guardar(); abrirGrupo(c.id);
-  const campo = gr.hoja.el.querySelector('[data-change=nombre-grupo]'); campo.focus(); campo.select();
+  const hay = new Set(datos().categories.map((c) => c.name.toLowerCase())), ideas = ['Pierna', 'Espalda', 'Pecho', 'Hombro', 'Brazo', 'Core', 'Glúteo', 'Cardio'].filter((x) => !hay.has(x.toLowerCase()));
+  abrirHoja(`${cabecera('Nuevo grupo')}${ideas.length ? `<div class="chips">${ideas.map((x) => `<button data-do="crear-grupo" data-nombre="${x}">${x}</button>`).join('')}</div>` : ''}
+    <label class="field"><span>${ideas.length ? 'O escribe otro nombre' : 'Nombre'}</span><input class="input" id="g-nombre" maxlength="20" placeholder="Torso" enterkeyhint="done"></label>
+    <div class="btns"><button class="btn main" data-do="crear-grupo">Crear grupo</button></div>`, { pequena: true });
 }
 function abrirGrupo(id) { gr = { id }; gr.hoja = abrirHoja(htmlGrupo(), { alCerrar: () => { gr = null; pintar(); } }); }
 
@@ -322,6 +323,12 @@ on({
 
   grupo: ({ id }) => abrirGrupo(id),
   'nuevo-grupo': nuevoGrupo,
+  'crear-grupo': ({ nombre: n }) => {
+    const name = n ?? document.getElementById('g-nombre').value.trim();
+    if (!name) { document.getElementById('g-nombre').classList.add('bad'); avisar('Escribe un nombre'); return; }
+    const c = { id: uid(), name, exercises: [] };
+    datos().categories.push(c); cerrarHoja(); guardar(); abrirGrupo(c.id);
+  },
   'nombre-grupo': (_, el) => { const c = gr && grupo(datos(), gr.id); if (!c) return; const n = el.value.trim(); if (!n) { el.value = c.name; return; } c.name = n; guardar(); gr.hoja.el.querySelector('h2').textContent = n; },
   'orden-grupo': ({ n }) => { const l = datos().categories, i = l.findIndex((c) => c.id === gr.id), j = i + Number(n); [l[i], l[j]] = [l[j], l[i]]; guardar(); refrescarGrupo(); avisar(`Ahora está en el puesto ${j + 1} de ${l.length}`); },
   'quitar-grupo': async () => {
