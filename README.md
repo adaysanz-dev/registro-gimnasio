@@ -27,6 +27,8 @@ Los datos se guardan en el propio móvil. **Si borras el icono puedes perderlos*
 | `css/app.css` | Estilo propio de esta app |
 | `service-worker.js` | Permite abrirla sin internet |
 | `supabase/` | La base de datos de la nube y el servidor de recordatorios |
+| `privacidad.html` | Política de privacidad |
+| `icons/arranque/` | Pantallas de arranque del iPhone |
 | `tests/` | Pruebas de los cálculos |
 
 Los archivos comunes son iguales en [Hábitos](https://github.com/adaysanz-dev/daily-habit-tracker). Si cambias uno, cópialo en el otro repositorio.
@@ -37,7 +39,7 @@ No hay que instalar ni compilar nada. Para probarla en el ordenador: `python -m 
 
 Las pruebas de los cálculos se ejecutan con `node --test tests/*.mjs`.
 
-Al publicar, **sube el número de `VERSION` en `service-worker.js`**. Si no, los móviles seguirán con la versión anterior.
+Al publicar, **sube el número de `VERSION` en `service-worker.js` y en `js/version.js`**. Si no, los móviles seguirán con la versión anterior.
 
 ## Copia en la nube
 

@@ -129,6 +129,10 @@ export function crearNube({ app, almacen, estaVacio, elegir, alCambiar, alSincro
       if (!r.access_token) return false;
       ponSesion(r); sincronizar(); return true;
     },
+    async borrarCuenta() {
+      await pedir('/rest/v1/rpc/borrar_mi_cuenta', { metodo: 'POST', acceso: await acceso(), cuerpo: {} });
+      ponSesion(null); ponMeta({ version: 0, pendiente: false, fecha: null }); ponEstado('listo');
+    },
     salir() {
       const t = sesion?.acceso;
       ponSesion(null); ponMeta({ version: 0, pendiente: false, fecha: null }); ponEstado('listo');

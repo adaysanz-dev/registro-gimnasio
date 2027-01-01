@@ -34,3 +34,6 @@ export function crearAlmacen({ clave, vacio, normalizar, valido, alFallar }) {
   };
   return almacen;
 }
+
+// Identificador corto para hábitos, grupos y ejercicios.
+export const uid = () => crypto.randomUUID?.().slice(0, 12) ?? Math.random().toString(36).slice(2, 12);

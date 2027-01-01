@@ -1,8 +1,9 @@
 // Pantalla de Ajustes: tema, copias de seguridad, nube y borrado. Igual en las dos apps.
-import { abrirHoja, avisar, cabecera, cerrarHoja, esc, icon, on, preguntar } from './ui.js';
+import { abrirHoja, avisar, avisoInstalar, cabecera, cerrarHoja, esc, icon, on, preguntar } from './ui.js';
 import { escribir, leer } from './almacen.js';
 import { crearNube, hayNube } from './nube.js';
 import { admiteAvisos, crearAvisos } from './avisos.js';
+import { VERSION } from './version.js';
 import { hoy, larga } from './fechas.js';
 
 const hace = (ms) => {
@@ -147,6 +148,10 @@ export function crearAjustes({ app, almacen, vacio, valido, estaVacio, resumen, 
     'aviso-probar': (_, el) => conAvisos(el, async () => { await avisos.probar(); avisar('Enviado. Debería llegarte en unos segundos.'); }),
     'aviso-quitar': (_, el) => conAvisos(el, async () => { await avisos.quitar(); cerrarHoja(); pintar(); avisar('Recordatorios quitados'); }),
     versiones: abrirVersiones, version: volverA,
+    'borrar-cuenta': async () => {
+      if (!await preguntar('Borrar la cuenta', 'Se borrarán para siempre tu cuenta, tus copias en la nube y tus recordatorios, también los de la otra app. Los datos de este móvil se quedan.', { si: 'Borrar cuenta', peligro: true })) return;
+      try { if (avisos.horas.length) await avisos.quitar().catch(() => {}); await nube.borrarCuenta(); pintar(); avisar('Cuenta borrada'); } catch (e) { avisar(e.message); }
+    },
     sincronizar: () => nube.sincronizar(),
     salir: async () => { if (await preguntar('Cerrar sesión', 'Tus datos se quedan en este móvil, pero dejarán de copiarse a la nube.', { si: 'Cerrar sesión' })) { if (avisos.horas.length) await avisos.quitar().catch(() => {}); nube.salir(); pintar(); } },
   });
@@ -161,7 +166,8 @@ export function crearAjustes({ app, almacen, vacio, valido, estaVacio, resumen, 
     ${nube.correo ? `<button class="item" data-do="sincronizar">${icon('cloud')}<span class="grow">${esc(nube.correo)}<small>${esc(estadoNube())}</small></span></button>
       <button class="item" data-do="versiones">${icon('history')}<span class="grow">Versiones anteriores<small>Por si borras algo sin querer</small></span>${icon('next', 'end')}</button>
       <button class="item" data-do="clave">${icon('key')}<span class="grow">Cambiar contraseña</span>${icon('next', 'end')}</button>
-      <button class="item" data-do="salir">${icon('exit')}<span class="grow">Cerrar sesión</span></button>`
+      <button class="item" data-do="salir">${icon('exit')}<span class="grow">Cerrar sesión</span></button>
+      <button class="item danger" data-do="borrar-cuenta">${icon('trash')}<span class="grow">Borrar la cuenta</span></button>`
     : `<button class="item" data-do="cuenta">${icon('cloud')}<span class="grow">Entrar o crear cuenta<small>Para no perder nada si cambias de móvil</small></span>${icon('next', 'end')}</button>`}</div></section>`;
 
   function seccionAvisos() {
@@ -177,7 +183,8 @@ export function crearAjustes({ app, almacen, vacio, valido, estaVacio, resumen, 
     empezar() { abrirEnlace(); nube.sincronizar(); avisos.renovar(); },
     html(extra = '') {
       const copia = Number(leer(kCopia));
-      return `<header class="top"><h1>Ajustes</h1></header>
+      return `<header class="top"><h1>Ajustes</h1></header>${avisoInstalar()}
+        <div class="section-head"><h2>Aspecto</h2></div>
         <div class="segments" role="group" aria-label="Tema">${[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([t, n]) => `<button data-do="tema" data-t="${t}" aria-pressed="${window.tema.actual() === t}">${n}</button>`).join('')}</div>
         ${seccionAvisos()}
         ${seccionNube()}
@@ -186,7 +193,8 @@ export function crearAjustes({ app, almacen, vacio, valido, estaVacio, resumen, 
           <label class="item">${icon('file')}<span class="grow">Importar una copia</span><input type="file" accept=".json,application/json,text/plain" data-change="importar"></label>
         </div></section>
         ${extra}
-        <section class="section"><div class="list"><button class="item danger" data-do="borrar-todo">${icon('trash')}<span class="grow">Borrar todos los datos</span></button></div></section>`;
+        <section class="section"><div class="list"><button class="item danger" data-do="borrar-todo">${icon('trash')}<span class="grow">Borrar todos los datos</span></button></div></section>
+        <section class="section"><div class="list"><a class="item" href="privacidad.html">${icon('shield')}<span class="grow">Privacidad</span>${icon('next', 'end')}</a></div><p class="hint version">Versión ${VERSION}</p></section>`;
     },
   };
 }

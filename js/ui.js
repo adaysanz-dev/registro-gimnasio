@@ -4,7 +4,7 @@ import { LETRAS, SEMANA, diaSemana, diasDelMes, hoy, mesDe, nombreMes, sumarMes 
 // Todo texto escrito por el usuario pasa por aquí antes de ir al HTML.
 export const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
-export const uid = () => crypto.randomUUID?.().slice(0, 12) ?? Math.random().toString(36).slice(2, 12);
+export { uid } from './almacen.js';
 
 const TRAZOS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
@@ -37,6 +37,10 @@ const TRAZOS = {
   history: '<path d="M4 5v5h5"/><path d="M4.6 14a8 8 0 1 0 1-7.6L4 10"/><path d="M12 8v4.5l3 1.8"/>',
   key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.5 11.5 8-8M16 7l3 3"/>',
   moon: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z"/>',
+  shield: '<path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/>',
+  flame: '<path d="M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.5 1 2 1.5 2C11 9 10.5 6 12 3z"/>',
+  flag: '<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>',
   edit: '<path d="M4 20h4L19.5 8.5a2.8 2.8 0 0 0-4-4L4 16z"/>',
 };
 export const icon = (nombre, clase = '') => `<svg class="i ${clase}" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS[nombre]}</svg>`;
@@ -52,42 +56,99 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('[data-change]');
   if (el) acciones[el.dataset.change]?.(el.dataset, el, e);
 });
-export const vibrar = (p) => navigator.vibrate?.(p);
-
-// Cambia el contenido sin perder qué botón tenía el foco (lo usan los lectores de pantalla).
-export function pintarEn(el, html) {
-  const a = document.activeElement, dentro = el.contains(a) && a.dataset.do;
-  const igual = dentro && ((b) => ['do', 'id', 'n', 'dia', 'a', 'e'].every((k) => b.dataset[k] === a.dataset[k]));
-  el.innerHTML = html;
-  if (igual) [...el.querySelectorAll('[data-do]')].find(igual)?.focus({ preventScroll: true });
+// Golpecito al tocar. El iPhone no deja vibrar a las webs, pero sí da un toque al mover un interruptor.
+let interruptor;
+export function vibrar(p) {
+  if (navigator.vibrate) { navigator.vibrate(p); return; }
+  if (!interruptor) {
+    interruptor = document.createElement('label');
+    interruptor.hidden = true; interruptor.setAttribute('aria-hidden', 'true');
+    interruptor.innerHTML = '<input type="checkbox" switch tabindex="-1">';
+    document.body.append(interruptor);
+  }
+  interruptor.click();
 }
+
+// --- Pintar: cambia solo lo que es distinto. Así se ven las transiciones y no se pierde el foco ni lo escrito.
+const clave = (n) => (n.nodeType === 1 && (n.id || n.dataset.k)) || '';
+function igualar(viejo, nuevo) {
+  for (const { name, value } of nuevo.attributes) if (!(name === 'open' && viejo.localName === 'details') && viejo.getAttribute(name) !== value) {
+    viejo.setAttribute(name, value);
+    if (name === 'value' && viejo !== document.activeElement) viejo.value = value;
+  }
+  for (const { name } of [...viejo.attributes]) if (!nuevo.hasAttribute(name) && name !== 'open') viejo.removeAttribute(name);
+  if (viejo.localName === 'input') {
+    if (viejo !== document.activeElement && nuevo.hasAttribute('value')) viejo.value = nuevo.getAttribute('value');
+    if (viejo.type === 'checkbox') viejo.checked = nuevo.hasAttribute('checked');
+  } else if (viejo.localName === 'textarea') { if (viejo !== document.activeElement) viejo.value = nuevo.textContent; return; }
+  hijos(viejo, nuevo);
+}
+function hijos(viejo, nuevo) {
+  let actual = viejo.firstChild;
+  for (const n of [...nuevo.childNodes]) {
+    const k = clave(n);
+    let par = actual;
+    if (k) { par = [...viejo.children].find((x) => clave(x) === k && x.localName === n.localName); }
+    else while (par && (clave(par) || par.nodeName !== n.nodeName)) par = par.nextSibling;
+    if (!par) { viejo.insertBefore(n, actual); continue; }
+    if (par !== actual) viejo.insertBefore(par, actual); else actual = actual.nextSibling;
+    if (par.nodeType === 1) igualar(par, n); else if (par.data !== n.data) par.data = n.data;
+  }
+  while (actual) { const s = actual.nextSibling; actual.remove(); actual = s; }
+}
+export function pintarEn(el, html) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  hijos(el, t.content);
+}
+
+// Título pequeño arriba cuando se baja por la pantalla.
+addEventListener('scroll', () => document.documentElement.classList.toggle('scrolled', scrollY > 46), { passive: true });
 
 // --- Hojas
 const abiertas = [];
+const sinMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
+export const hayHoja = () => abiertas.length > 0;
 export function abrirHoja(html, { pequena = false, alCerrar } = {}) {
   const dlg = document.createElement('dialog');
   dlg.className = 'sheet-wrap';
   dlg.innerHTML = `<div class="sheet ${pequena ? 'small' : ''}" tabindex="-1" autofocus></div>`;
   const cuerpo = dlg.firstElementChild;
   cuerpo.innerHTML = html;
+  let bajada = 0;
   const hoja = {
-    el: cuerpo,
-    pintar(nuevo) { const y = cuerpo.scrollTop; pintarEn(cuerpo, nuevo); cuerpo.scrollTop = y; },
+    el: cuerpo, dlg,
+    pintar(nuevo) { pintarEn(cuerpo, nuevo); },
     cerrar() {
       const i = abiertas.indexOf(hoja);
       if (i < 0) return;
       abiertas.splice(i, 1);
       // Si había un campo a medias, que guarde antes de desaparecer.
       if (cuerpo.contains(document.activeElement)) document.activeElement.blur();
-      dlg.close(); dlg.remove(); alCerrar?.();
+      dlg.close();
+      if (sinMovimiento.matches) dlg.remove();
+      else {
+        // Se sigue viendo mientras baja, pero ya no bloquea lo de debajo.
+        dlg.classList.add('leaving'); dlg.setAttribute('open', ''); dlg.inert = true;
+        cuerpo.animate([{ transform: `translateY(${bajada}px)` }, { transform: 'translateY(100%)' }], { duration: 220, easing: 'cubic-bezier(.4, 0, .9, .6)', fill: 'forwards' }).onfinish = () => dlg.remove();
+      }
+      alCerrar?.();
     },
   };
   dlg.addEventListener('cancel', (e) => { e.preventDefault(); hoja.cerrar(); });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) hoja.cerrar(); });
   let y0 = null;
   cuerpo.addEventListener('touchstart', (e) => { y0 = e.target.closest('.sheet-head') && !e.target.closest('button') ? e.touches[0].clientY : null; }, { passive: true });
-  cuerpo.addEventListener('touchmove', (e) => { if (y0 !== null) cuerpo.style.transform = `translateY(${Math.max(0, e.touches[0].clientY - y0)}px)`; }, { passive: true });
-  cuerpo.addEventListener('touchend', (e) => { if (y0 === null) return; if (e.changedTouches[0].clientY - y0 > 90) hoja.cerrar(); else cuerpo.style.transform = ''; y0 = null; });
+  cuerpo.addEventListener('touchmove', (e) => { if (y0 === null) return; bajada = Math.max(0, e.touches[0].clientY - y0); cuerpo.style.transform = `translateY(${bajada}px)`; }, { passive: true });
+  const soltar = () => {
+    if (y0 === null) return;
+    y0 = null;
+    if (bajada > 90) { hoja.cerrar(); return; }
+    cuerpo.animate([{ transform: `translateY(${bajada}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' });
+    cuerpo.style.transform = ''; bajada = 0;
+  };
+  cuerpo.addEventListener('touchend', soltar);
+  cuerpo.addEventListener('touchcancel', soltar);
   document.body.append(dlg);
   abiertas.push(hoja);
   dlg.showModal();
@@ -120,7 +181,7 @@ export function avisar(texto, { boton, hacer, dura = boton ? 6000 : 2800 } = {})
     t.append(b);
   }
   // Una hoja abierta tapa todo lo demás, así que el aviso va dentro de ella.
-  ([...document.querySelectorAll('dialog[open]')].at(-1) ?? document.body).append(t);
+  (abiertas.at(-1)?.dlg ?? document.body).append(t);
   reloj = setTimeout(() => t.remove(), dura);
 }
 
@@ -140,7 +201,7 @@ export function cadena(dias, estilo = '') {
       }
     }
     const tag = d.attrs ? 'button' : 'span';
-    return `<${tag} class="day ${d.clase} ${d.extra ?? ''} ${union}" ${d.attrs ?? ''}><i>${d.texto}</i></${tag}>`;
+    return `<${tag} class="day ${d.clase} ${d.extra ?? ''} ${union}" ${d.attrs ?? ''}><i>${d.texto}</i>${d.pie === undefined ? '' : `<small>${d.pie}</small>`}</${tag}>`;
   }).join('');
   return `<div class="chain" style="${estilo}">${html}</div>`;
 }
@@ -156,5 +217,17 @@ export function calendario(mes, pintarDia, estilo = '') {
 export { sumarMes };
 
 export function pestanas(lista, actual) {
-  return `<nav class="tabs" aria-label="Secciones">${lista.map(([id, ic, nombre]) => `<button data-do="ir" data-a="${id}" ${id === actual ? 'aria-current="page"' : ''}>${icon(ic)}${nombre}</button>`).join('')}</nav>`;
+  return `<div class="topbar" aria-hidden="true">${lista.find(([id]) => id === actual)[2]}</div>
+    <nav class="tabs" aria-label="Secciones">${lista.map(([id, ic, nombre]) => `<button data-do="ir" data-a="${id}" ${id === actual ? 'aria-current="page"' : ''}>${icon(ic)}${nombre}</button>`).join('')}</nav>`;
 }
+
+// Si algo falla al pintar, se ofrece salvar los datos en vez de dejar la pantalla en blanco.
+export function pantallaDeError(raiz, error) {
+  console.error(error);
+  raiz.innerHTML = `<main class="screen"><div class="empty"><h2>Algo ha fallado</h2><p>Tus datos siguen guardados en este móvil. Prueba a recargar y, si se repite, exporta una copia.</p><div class="btns"><button class="btn" data-do="exportar">Exportar mis datos</button><button class="btn main" data-do="recargar">Recargar</button></div></div></main>`;
+}
+on({ recargar: () => location.reload() });
+
+// En Safari se explica cómo instalarla; ya instalada, no se muestra nada.
+export const instalada = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+export const avisoInstalar = () => (instalada() || !/iPhone|iPad/.test(navigator.userAgent) ? '' : `<div class="install">${icon('share')}<span class="grow"><strong>Instálala en tu iPhone</strong><small>Pulsa Compartir y luego «Añadir a pantalla de inicio». Lo que apuntes aquí, en Safari, no pasa a la app instalada si no usas una cuenta.</small></span></div>`);

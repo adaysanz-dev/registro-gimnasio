@@ -1,7 +1,7 @@
 // Pantallas de la app de gimnasio.
-import { abrirHoja, avisar, cabecera, cadena, calendario, cerrarHoja, esc, icon, on, pestanas, pintarEn, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
+import { abrirHoja, avisar, avisoInstalar, cabecera, cadena, calendario, cerrarHoja, esc, hayHoja, icon, on, pantallaDeError, pestanas, pintarEn, plural, preguntar, sumarMes, uid, vibrar } from './ui.js';
 import { corta, DIAS, diaSemana, hoy, larga, LETRAS, lunesDe, mesDe, SEMANA, sumar } from './fechas.js';
-import { cardio, crear, discos, ejercicio, enCurso, evolucion, grupo, gruposDe, guardarSesion, record, semanasSeguidas, series, ultima, usarPlantilla, vaciarSeries, vacio, valido, volumen } from './datos.js';
+import { ajustar, calienta, cardio, crear, discos, ejercicio, enCurso, evolucion, grupo, gruposDe, guardarSesion, maximo, otraFila, ponerPeso, record, resumir, resumirRegistro, semanasSeguidas, trabajo, ultima, usarPlantilla, vaciarSeries, vacio, valido, volumen } from './datos.js';
 import { PLANTILLAS } from './plantillas.js';
 import { borrar, escribir, leer } from './almacen.js';
 import { sugerir } from './sugerencias.js';
@@ -24,7 +24,6 @@ const nombre = (ex) => ex.name || 'Sin nombre';
 // Grupos añadidos solo para hoy, sin tocar el plan semanal.
 const K_EXTRA = 'gymlog-extra', K_EMPEZADA = 'gymlog-empezada', K_DESCANSO = 'gymlog-descanso', K_BARRA = 'gymlog-barra';
 const subida = (ex) => (ex.step > 0 ? ex.step : cardio(ex) ? 5 : 2.5);
-const abiertos = new Set(); // ejercicios terminados que se han vuelto a desplegar
 function extras() { try { const e = JSON.parse(leer(K_EXTRA)); return e?.dia === hoy() ? e.ids : []; } catch { return []; } }
 function gruposHoy() {
   const ids = new Set([...gruposDe(datos(), hoy()).map((c) => c.id), ...extras()]);
@@ -40,32 +39,60 @@ function semana() {
     return { clase: si ? 'on' : '', extra: `${plan ? '' : 'bare'} ${d === hoy() ? 'today' : ''} ${d > hoy() ? 'next' : ''}`, texto: LETRAS[diaSemana(d)], attrs: si ? `data-do="sesion" data-dia="${d}" aria-label="${larga(d)}, entrenado"` : undefined };
   }));
 }
-function tarjeta(ex) {
-  const n = series(ex), listo = n > 0 && ex.completedSets >= n, id = esc(ex.id), u = ultima(datos(), ex.id), s = subida(ex);
-  // Lo terminado se pliega para dejar a la vista lo siguiente.
-  if (listo && !abiertos.has(ex.id)) return `<button class="ex folded" data-do="desplegar" data-id="${id}"><span class="ok">${icon('check')}</span><span class="grow"><strong>${esc(nombre(ex))}</strong><small>${cardio(ex) ? carga(ex.weight, ex) : `${plural(n, 'serie', 'series')}, ${carga(ex.weight, ex).toLowerCase()}`}</small></span>${icon('down')}</button>`;
-  const pasos = cadena(Array.from({ length: n }, (_, i) => ({ clase: i < ex.completedSets ? 'on' : '', texto: i + 1, attrs: `data-do="serie" data-id="${id}" data-n="${i + 1}" aria-label="Serie ${i + 1}" aria-pressed="${i < ex.completedSets}"` })));
-  return `<article class="ex ${listo ? 'ready' : ''}">
-    <div class="ex-top"><h3>${esc(nombre(ex))}</h3><button class="round" data-do="evolucion" data-id="${id}" aria-label="Evolución de ${esc(nombre(ex))}">${icon('line')}</button></div>
-    <p class="last">${u ? `Última vez: ${carga(u.peso, ex)}${cardio(ex) ? '' : `, ${esc(u.series)}${u.repes ? ` × ${esc(u.repes)}` : ' series'}`}` : 'Primera vez con este ejercicio'}</p>
-    ${ex.upWeight && u && u.peso > 0 && Number(ex.weight) === u.peso ? `<button class="suggest" data-do="peso" data-id="${id}" data-n="${s}">${icon('raise')}Hoy toca subir a ${carga(u.peso + s, ex)}</button>` : ''}
-    <div class="load"><button class="round" data-do="peso" data-id="${id}" data-n="${-s}" aria-label="Quitar ${s.toLocaleString('es-ES')} ${cardio(ex) ? 'min' : 'kg'}">${icon('minus')}</button>
-      <label class="kg"><input type="number" inputmode="decimal" step="any" min="0" value="${ex.weight}" data-change="campo" data-id="${id}" data-c="weight" aria-label="${cardio(ex) ? 'Minutos' : 'Peso'}"><span>${cardio(ex) ? 'min' : 'kg'}</span></label>
-      <button class="round" data-do="peso" data-id="${id}" data-n="${s}" aria-label="Añadir ${s.toLocaleString('es-ES')} ${cardio(ex) ? 'min' : 'kg'}">${icon('plus')}</button>
-      ${cardio(ex) ? '' : `<span class="reps"><input type="number" inputmode="numeric" min="0" value="${esc(ex.sets)}" placeholder="–" data-change="campo" data-id="${id}" data-c="sets" aria-label="Series"><i>×</i><input type="number" inputmode="numeric" min="0" value="${esc(ex.repsCount)}" placeholder="–" data-change="campo" data-id="${id}" data-c="repsCount" aria-label="Repeticiones"></span>`}</div>
-    ${cardio(ex) ? `<button class="btn ${listo ? 'main' : ''}" data-do="serie" data-id="${id}" data-n="1" aria-pressed="${listo}">${listo ? 'Hecho' : 'Marcar como hecho'}</button>` : n ? pasos : '<p class="hint" style="margin:0">Pon el número de series para poder marcarlas.</p>'}
-    <div class="ex-foot"><input class="note" value="${esc(ex.notes)}" placeholder="Añadir nota" data-change="campo" data-id="${id}" data-c="notes" aria-label="Nota"><button class="raise" data-do="subir" data-id="${id}" aria-pressed="${Boolean(ex.upWeight)}">${icon('raise')}${cardio(ex) ? 'Subir tiempo' : 'Subir peso'}</button></div></article>`;
+// Un ejercicio abierto cada vez: el que toque, o el que elijas.
+let abierto = null; // id del ejercicio abierto; '' si se han cerrado todos
+const elegida = new Map(); // id del ejercicio -> serie que se está viendo
+const completo = (ex) => ex.filas.length > 0 && ex.filas.every((f) => f.ok);
+const lineales = () => gruposHoy().flatMap((g) => g.exercises);
+function cualAbierto() {
+  if (abierto === '') return null;
+  const l = lineales();
+  return l.find((e) => e.id === abierto) ?? l.find((e) => !completo(e)) ?? null;
 }
+const cual = (ex) => { const i = elegida.get(ex.id); return i < ex.filas.length ? i : Math.max(0, ex.filas.findIndex((f) => !f.ok)); };
+const nombreSerie = (ex, i) => (calienta(ex.filas[i]) ? 'Calentamiento' : `Serie ${ex.filas.slice(0, i + 1).filter((f) => !calienta(f)).length}`);
+// «3 × 10 con 40 kg» si todas son iguales; si no, serie por serie.
+function resumenSeries(l, ex) {
+  if (!l.length) return 'Sin series';
+  if (cardio(ex)) return carga(l[0].w, ex);
+  const igual = l.every((f) => f.w === l[0].w && f.r === l[0].r);
+  const peso = (w) => (w ? kilos(w) : 'sin peso');
+  return igual ? `${l.length} × ${l[0].r || '–'}, ${peso(l[0].w)}` : l.map((f) => `${f.w ? f.w.toLocaleString('es-ES') : '–'}×${f.r || '–'}`).join('\u2003');
+}
+const regulador = (ex, c, texto, valor, paso, unidad) => `<div class="dial"><span>${texto}</span>
+  <button class="round" data-do="ajusta" data-id="${esc(ex.id)}" data-c="${c}" data-n="${-paso}" aria-label="Quitar ${paso.toLocaleString('es-ES')} ${unidad}">${icon('minus')}</button>
+  <label><input id="v-${c}" type="number" inputmode="${c === 'w' ? 'decimal' : 'numeric'}" step="any" min="0" value="${valor}" placeholder="0" data-change="fila" data-id="${esc(ex.id)}" data-c="${c}" aria-label="${texto}"></label>
+  <button class="round" data-do="ajusta" data-id="${esc(ex.id)}" data-c="${c}" data-n="${paso}" aria-label="Añadir ${paso.toLocaleString('es-ES')} ${unidad}">${icon('plus')}</button></div>`;
+
+function tarjeta(ex) {
+  const id = esc(ex.id), total = ex.filas.length, hechas = ex.filas.filter((f) => f.ok).length, listo = completo(ex);
+  if (cualAbierto()?.id !== ex.id) return `<button class="ex folded" data-k="c-${id}" data-do="abrir" data-id="${id}" aria-expanded="false"><span class="ok ${listo ? '' : 'pend'}">${listo ? icon('check') : `${hechas}/${total}`}</span><span class="grow"><strong>${esc(nombre(ex))}</strong><small>${resumenSeries(ex.filas.filter((f) => !calienta(f)), ex)}</small></span>${ex.upWeight && !listo ? `<span class="up" aria-label="Toca subir">${icon('raise')}</span>` : ''}${icon('down')}</button>`;
+  const u = ultima(datos(), ex.id), i = cual(ex), f = ex.filas[i], s = subida(ex);
+  const circulos = cadena(ex.filas.map((x, k) => ({ clase: x.ok ? 'on' : '', extra: `${k === i ? 'now' : ''} ${calienta(x) ? 'warm' : ''}`, texto: calienta(x) ? 'C' : ex.filas.slice(0, k + 1).filter((y) => !calienta(y)).length, pie: `${x.w ? x.w.toLocaleString('es-ES') : '–'}×${x.r || '–'}`, attrs: `data-do="ver-serie" data-id="${id}" data-n="${k}" aria-pressed="${k === i}" aria-label="${nombreSerie(ex, k)}${x.ok ? ', hecha' : ''}"` })));
+  return `<article class="ex open" data-k="a-${id}">
+    <div class="ex-top"><button class="ex-name" data-do="cerrar-ex" aria-expanded="true"><h3>${esc(nombre(ex))}</h3></button><button class="round" data-do="evolucion" data-id="${id}" aria-label="Evolución de ${esc(nombre(ex))}">${icon('line')}</button></div>
+    <p class="last">${u ? `Última vez: ${resumenSeries(trabajo(u.registro), ex)}` : 'Primera vez con este ejercicio'}</p>
+    ${ex.upWeight && u && u.peso > 0 && ex.weight === u.peso && !hechas ? `<button class="suggest" data-do="sube-todo" data-id="${id}">${icon('raise')}Hoy toca subir a ${carga(u.peso + s, ex)}</button>` : ''}
+    ${cardio(ex) ? '' : `<div class="sets">${circulos}<button class="add-set" data-do="mas-serie" data-id="${id}" aria-label="Añadir serie">${icon('plus')}</button></div>`}
+    ${f ? `${regulador(ex, 'w', cardio(ex) ? 'Minutos' : 'Peso', f.w || '', s, cardio(ex) ? 'min' : 'kg')}${cardio(ex) ? '' : regulador(ex, 'r', 'Repes', f.r, 1, 'repeticiones')}
+    <button class="btn ${f.ok ? '' : 'main'} big" data-do="hecha" data-id="${id}">${f.ok ? `Desmarcar ${cardio(ex) ? '' : nombreSerie(ex, i).toLowerCase()}` : cardio(ex) ? 'Hecho' : `${nombreSerie(ex, i)} ${calienta(f) ? 'hecho' : 'hecha'}`}</button>` : '<p class="hint">Añade una serie para empezar.</p>'}
+    <div class="ex-foot"><input class="note" value="${esc(ex.notes)}" placeholder="Añadir nota" data-change="campo" data-id="${id}" data-c="notes" aria-label="Nota"><button class="round" data-do="opciones" data-id="${id}" aria-label="Más opciones de ${esc(nombre(ex))}">${icon('more')}</button></div></article>`;
+}
+// Tiempo que llevas entrenando, desde la primera serie.
+const empezada = () => { const [dia, t] = (leer(K_EMPEZADA) ?? '').split('|'); return dia ? { dia, t: Number(t) || 0 } : null; };
+const minutos = () => { const e = empezada(); return e?.t && e.dia === hoy() ? Math.min(300, Math.max(1, Math.round((Date.now() - e.t) / 60000))) : 0; };
+
 const tarjetasPlantilla = () => PLANTILLAS.map((p, i) => `<button class="ex template" data-do="plantilla" data-i="${i}"><span class="grow"><strong>${p.nombre}</strong><small>${p.para}</small><small>${p.grupos.map(([g, e]) => `${g}: ${e.length} ejercicios`).join('. ')}</small></span>${icon('next')}</button>`).join('');
 function vistaHoy() {
   const grupos = gruposHoy(), c = enCurso(datos()), hecho = datos().history[hoy()];
+  const min = c.series ? minutos() : 0;
   const titulo = grupos.length ? lista.format(grupos.map((g) => g.name)) : hecho ? 'Entrenamiento hecho' : 'Hoy descansas';
   if (sinEjercicios()) return `<header class="top"><div><h1>Monta tu rutina</h1><p>${larga(hoy())}</p></div></header>
-    <p>Elige un punto de partida. Luego podrás cambiar los días y los ejercicios.</p>${tarjetasPlantilla()}<button class="btn" style="margin-top:14px" data-do="ir" data-a="rutina">Prefiero hacerla desde cero</button>`;
+    ${avisoInstalar()}<p>Elige un punto de partida. Luego podrás cambiar los días y los ejercicios.</p>${tarjetasPlantilla()}<button class="btn" style="margin-top:14px" data-do="ir" data-a="rutina">Prefiero hacerla desde cero</button>`;
   const otros = datos().categories.length > grupos.length ? '<button class="btn" data-do="otro-grupo">Entrenar otro grupo</button>' : '';
-  return `<header class="top"><div><h1>${esc(titulo)}</h1><p>${larga(hoy())}</p></div></header>
-    <div class="panel">${semana()}</div>
-    ${grupos.map((g) => `<section class="section"><div class="section-head"><h2>${esc(g.name)}</h2><button class="link" data-do="grupo" data-id="${esc(g.id)}">Editar</button></div>${g.exercises.map(tarjeta).join('') || `<div class="list"><button class="item" data-do="grupo" data-id="${esc(g.id)}">${icon('plus')}<span class="grow">Añadir ejercicios de ${esc(g.name.toLowerCase())}</span></button></div>`}</section>`).join('')}
+  return `${avisoInstalar()}<header class="top"><div><h1>${esc(titulo)}</h1><p>${larga(hoy())}${min ? `, llevas ${min} min` : ''}</p></div></header>
+    ${c.series ? '' : `<div class="panel" data-k="semana">${semana()}</div>`}
+    ${grupos.map((g) => `<section class="section" data-k="g-${esc(g.id)}"><div class="section-head"><h2>${esc(g.name)}</h2><button class="link" data-do="grupo" data-id="${esc(g.id)}">Editar</button></div>${g.exercises.map(tarjeta).join('') || `<div class="list"><button class="item" data-do="grupo" data-id="${esc(g.id)}">${icon('plus')}<span class="grow">Añadir ejercicios de ${esc(g.name.toLowerCase())}</span></button></div>`}</section>`).join('')}
     ${grupos.length ? `<div class="finish">${c.series ? `<button class="btn main" data-do="terminar">Terminar entrenamiento</button><p class="hint">${plural(c.series, 'serie marcada', 'series marcadas')} en ${plural(c.ejercicios, 'ejercicio', 'ejercicios')}</p>` : ''}${otros}</div>`
     : `<div class="empty"><p>${hecho ? 'Ya has guardado la sesión de hoy.' : 'No hay ningún grupo en el plan de hoy.'}</p>${otros}</div>`}`;
 }
@@ -137,21 +164,28 @@ const ajustes = crearAjustes({
   resumen: (d) => `${plural(d.categories.reduce((n, c) => n + c.exercises.length, 0), 'ejercicio', 'ejercicios')} y ${plural(Object.keys(d.history ?? {}).length, 'sesión', 'sesiones')}`,
   avisoTexto: 'Los días que tengas entrenamiento en tu plan, te llegará un aviso a estas horas si aún no lo has guardado.', horaInicial: '17:00',
 });
-function pintar() {
+function pintar() { try { pintarVista(); } catch (e) { pantallaDeError(raiz, e); } }
+function pintarVista() {
   diaPintado = hoy();
-  const conDescanso = vista === 'hoy' && gruposHoy().some((g) => g.exercises.length);
-  pintarEn(raiz, `<main class="screen ${conDescanso ? 'with-rest' : ''}">${{ hoy: vistaHoy, rutina: vistaRutina, historial: vistaHistorial, ajustes: ajustes.html }[vista]()}</main>${conDescanso ? barraDescanso() : ''}
+  const conDescanso = vista === 'hoy' && (enCurso(datos()).series > 0 || cuenta.enMarcha);
+  pintarEn(raiz, `<main class="screen ${conDescanso ? 'with-rest' : ''}" data-k="${vista}">${{ hoy: vistaHoy, rutina: vistaRutina, historial: vistaHistorial, ajustes: ajustes.html }[vista]()}</main>${conDescanso ? barraDescanso() : ''}
     ${pestanas([['hoy', 'weights', 'Hoy'], ['rutina', 'list', 'Rutina'], ['historial', 'calendar', 'Historial'], ['ajustes', 'settings', 'Ajustes']], vista)}`);
   pintarDescanso(); pantallaEncendida();
 }
 
 // ---------- Descanso entre series ----------
 let acabado = false;
+// Lo que viene después, para ir preparando el peso durante el descanso.
+function siguiente() {
+  const ex = cualAbierto(), f = ex?.filas.find((x) => !x.ok);
+  if (!f) return 'Descanso';
+  return `Después: ${nombre(ex)}${f.w ? `, ${carga(f.w, ex)}` : ''}${f.r && !cardio(ex) ? ` × ${f.r}` : ''}`;
+}
 const cuenta = crearCuenta({ alPasar: () => pintarDescanso(), alAcabar: () => { acabado = true; pitar(); vibrar([200, 100, 200]); pintarDescanso(); } });
 function pintarDescanso() {
   const caja = document.getElementById('descanso'); if (!caja) return;
   caja.classList.toggle('over', acabado);
-  document.getElementById('d-nombre').textContent = acabado ? 'A por la siguiente' : 'Descanso';
+  document.getElementById('d-nombre').textContent = acabado ? 'A por la siguiente' : siguiente();
   document.getElementById('d-tiempo').textContent = mmss(cuenta.segundos);
   document.getElementById('d-barra').style.width = `${cuenta.enMarcha || cuenta.segundos < cuenta.total ? (cuenta.segundos / cuenta.total) * 100 : 0}%`;
   const b = document.getElementById('d-boton'), estado = cuenta.enMarcha ? 'pause' : 'play';
@@ -173,7 +207,16 @@ document.addEventListener('visibilitychange', pantallaEncendida);
 
 // ---------- Acciones ----------
 let hojaDiscos = null;
-const detalle = (l) => (cardio(l) ? 'Cardio' : `${plural(Number(l.sets) || 0, 'serie', 'series')}${l.repsCount ? ` de ${esc(l.repsCount)}` : ''}`);
+const detalle = (l) => (cardio(l) ? 'Cardio' : resumenSeries(trabajo(l), l));
+function abrirDiscos(id, barra) {
+  if (barra) escribir(K_BARRA, barra);
+  const { ex } = ejercicio(datos(), id), b = Number(leer(K_BARRA)) || 20, peso = ex.filas[cual(ex)]?.w || ex.weight, r = discos(peso, b);
+  const html = `${cabecera('Discos por lado')}<p class="hint" style="margin-top:0">Para ${kilos(peso)} en total</p>
+    <div class="plates">${!r ? `<p>La barra ya pesa más de ${kilos(peso)}.</p>` : r.lado.length ? r.lado.map((x) => `<i data-p="${x}">${x.toLocaleString('es-ES')}</i>`).join('') : '<p>Solo la barra.</p>'}</div>
+    ${r?.falta ? `<p class="hint">Faltan ${kilos(r.falta)}: no se pueden montar con discos normales.</p>` : ''}
+    <div class="field"><span>Peso de la barra</span><div class="segments">${[20, 15, 10].map((x) => `<button data-do="discos" data-id="${esc(id)}" data-barra="${x}" aria-pressed="${b === x}">${x} kg</button>`).join('')}</div></div>`;
+  if (barra) hojaDiscos.pintar(html); else hojaDiscos = abrirHoja(html, { pequena: true });
+}
 function nuevoGrupo() {
   const c = { id: uid(), name: 'Nuevo grupo', exercises: [] };
   datos().categories.push(c); guardar(); abrirGrupo(c.id);
@@ -185,49 +228,79 @@ on({
   ir: ({ a }) => { vista = a; mes = mesDe(hoy()); pintar(); scrollTo(0, 0); },
   mes: ({ n }) => { mes = sumarMes(mes, Number(n)); pintar(); },
 
-  serie: ({ id, n }) => {
-    const { ex } = ejercicio(datos(), id), k = Number(n), sube = k > ex.completedSets;
-    ex.completedSets = sube ? k : k - 1;
-    if (!leer(K_EMPEZADA)) escribir(K_EMPEZADA, hoy());
-    if (!enCurso(datos()).series) borrar(K_EMPEZADA);
-    if (sube && k >= series(ex)) abiertos.delete(id);
-    if (sube) { vibrar(40); if (!cardio(ex)) descansar(ex); }
-    const antes = record(datos(), id), esRecord = sube && antes > 0 && ex.weight > antes && leer('gymlog-record') !== `${id}:${ex.weight}`;
+  abrir: ({ id }) => { abierto = id; pintar(); },
+  'cerrar-ex': () => { abierto = ''; pintar(); },
+  'ver-serie': ({ id, n }) => { elegida.set(id, Number(n)); vibrar(6); pintar(); },
+  hecha: ({ id }) => {
+    const { ex } = ejercicio(datos(), id), i = cual(ex), f = ex.filas[i];
+    if (f.ok) { f.ok = false; resumir(ex); elegida.set(id, i); abierto = id; guardar(); return; }
+    const antes = record(datos(), id), esRecord = !calienta(f) && antes > 0 && f.w > antes && leer('gymlog-record') !== `${id}:${f.w}`;
+    if (!empezada()) escribir(K_EMPEZADA, `${hoy()}|${Date.now()}`);
+    f.ok = true; resumir(ex); elegida.delete(id);
+    abierto = completo(ex) ? null : id;
+    vibrar(30);
+    if (!cardio(ex)) descansar(ex);
     guardar();
-    if (esRecord) { escribir('gymlog-record', `${id}:${ex.weight}`); vibrar([60, 40, 60]); avisar(`Récord en ${nombre(ex)}: ${carga(ex.weight, ex)} (antes ${carga(antes, ex)})`, { dura: 4500 }); }
+    if (completo(ex)) { const s = cualAbierto(); if (s) requestAnimationFrame(() => raiz.querySelector('.ex.open')?.scrollIntoView({ block: 'center', behavior: 'smooth' })); }
+    if (esRecord) { escribir('gymlog-record', `${id}:${f.w}`); vibrar([60, 40, 60]); avisar(`Récord en ${nombre(ex)}: ${carga(f.w, ex)} (antes ${carga(antes, ex)})`, { dura: 4500 }); }
   },
-  peso: ({ id, n }) => { const { ex } = ejercicio(datos(), id); ex.weight = Math.max(0, Math.round(((Number(ex.weight) || 0) + Number(n)) * 100) / 100); if (n > 0) ex.upWeight = false; guardar(); },
-  desplegar: ({ id }) => { abiertos.add(id); pintar(); },
-  discos: ({ id, barra }) => {
-    if (barra) escribir(K_BARRA, barra);
-    const { ex } = ejercicio(datos(), id), b = Number(leer(K_BARRA)) || 20, r = discos(ex.weight, b);
-    const html = `${cabecera('Discos por lado')}<p class="hint" style="margin-top:0">Para ${kilos(ex.weight)} en total</p>
-      <div class="plates">${!r ? `<p>La barra ya pesa más de ${kilos(ex.weight)}.</p>` : r.lado.length ? r.lado.map((x) => `<i data-p="${x}">${x.toLocaleString('es-ES')}</i>`).join('') : '<p>Solo la barra.</p>'}</div>
-      ${r?.falta ? `<p class="hint">Faltan ${kilos(r.falta)}: no se pueden montar con discos normales.</p>` : ''}
-      <div class="field"><span>Peso de la barra</span><div class="segments">${[20, 15, 10].map((x) => `<button data-do="discos" data-id="${esc(id)}" data-barra="${x}" aria-pressed="${b === x}">${x} kg</button>`).join('')}</div></div>`;
-    if (barra) hojaDiscos.pintar(html); else hojaDiscos = abrirHoja(html, { pequena: true });
+  ajusta: ({ id, c, n }) => {
+    const { ex } = ejercicio(datos(), id), i = cual(ex), f = ex.filas[i];
+    if (c === 'w') { const v = Math.max(0, f.w + Number(n)); ponerPeso(ex, i, v); if (n > 0) ex.upWeight = false; }
+    else { f.r = Math.min(999, Math.max(0, (Number(f.r) || 0) + Number(n))) || ''; resumir(ex); }
+    vibrar(5); guardar();
   },
-  subir: ({ id }) => { const { ex } = ejercicio(datos(), id); ex.upWeight = !ex.upWeight; guardar(); if (ex.upWeight) avisar('Apuntado para subir peso la próxima vez'); },
+  fila: ({ id, c }, el) => {
+    const { ex } = ejercicio(datos(), id); if (!ex) return;
+    const i = cual(ex), v = Math.max(0, parseFloat(el.value.replace(',', '.')) || 0);
+    if (c === 'w') { if (v > ex.filas[i].w) ex.upWeight = false; ponerPeso(ex, i, v); } else { ex.filas[i].r = Math.min(999, Math.round(v)) || ''; resumir(ex); }
+    guardar();
+  },
+  'mas-serie': ({ id }) => { const { ex } = ejercicio(datos(), id); if (ex.filas.length >= 20) return; ex.filas.push(otraFila(ex)); resumir(ex); abierto = id; if (ex.filas.filter((f) => !f.ok).length === 1) elegida.delete(id); guardar(); },
+  'sube-todo': ({ id }) => { const { ex } = ejercicio(datos(), id), s = subida(ex); ex.filas.forEach((f) => { if (!calienta(f) && f.w > 0) f.w += s; }); ex.upWeight = false; resumir(ex); guardar(); },
+  opciones: ({ id }) => {
+    const { ex } = ejercicio(datos(), id), f = ex.filas[cual(ex)], op = (hace, ic, texto, extra = '') => `<button class="item ${extra}" data-do="opcion" data-id="${esc(id)}" data-o="${hace}">${icon(ic)}<span class="grow">${texto}</span></button>`;
+    abrirHoja(`${cabecera(nombre(ex))}<div class="list">
+      ${op('subir', 'raise', ex.upWeight ? 'No subir la próxima vez' : `Subir ${cardio(ex) ? 'tiempo' : 'peso'} la próxima vez`)}
+      ${f && !cardio(ex) ? op('calentar', 'flame', calienta(f) ? 'Contar como serie normal' : `Marcar la ${nombreSerie(ex, cual(ex)).toLowerCase()} como calentamiento`) : ''}
+      ${f && !cardio(ex) && f.w >= 10 ? op('discos', 'weights', 'Qué discos poner en la barra') : ''}
+      ${f && !cardio(ex) ? op('quitar', 'trash', `Quitar ${calienta(f) ? 'el calentamiento' : `la ${nombreSerie(ex, cual(ex)).toLowerCase()}`}`, 'danger') : ''}</div>
+      ${cardio(ex) ? '' : '<p class="hint">El calentamiento no cuenta para los récords ni para el peso movido.</p>'}`, { pequena: true });
+  },
+  opcion: ({ id, o }) => {
+    const { ex } = ejercicio(datos(), id), i = cual(ex), f = ex.filas[i];
+    cerrarHoja();
+    if (o === 'subir') { ex.upWeight = !ex.upWeight; guardar(); if (ex.upWeight) avisar('Apuntado para la próxima vez'); }
+    if (o === 'calentar') { if (calienta(f)) delete f.t; else f.t = 'w'; resumir(ex); guardar(); }
+    if (o === 'discos') abrirDiscos(id);
+    if (o === 'quitar') { ex.filas.splice(i, 1); resumir(ex); elegida.delete(id); guardar(); avisar('Serie quitada', { boton: 'Deshacer', hacer: () => { ex.filas.splice(i, 0, f); resumir(ex); guardar(); } }); }
+  },
+  discos: ({ id, barra }) => abrirDiscos(id, barra),
   campo: ({ id, c }, el) => {
     const { ex } = ejercicio(datos(), id); if (!ex) return;
     if (c === 'name' || c === 'notes') ex[c] = el.value.trim();
-    else if (c === 'weight') { const w = Math.max(0, parseFloat(el.value) || 0); if (w > ex.weight) ex.upWeight = false; ex.weight = w; }
     else if (c === 'rest' || c === 'step') ex[c] = Math.min(3600, Math.max(0, parseFloat(el.value) || 0)) || null;
-    else ex[c] = Math.min(99, Math.max(0, parseInt(el.value, 10) || 0)) || '';
-    if (c === 'sets') ex.completedSets = Math.min(ex.completedSets, series(ex));
+    else ajustar(ex, c, el.value);
     almacen.guardar();
-    // Solo se repinta si cambia algo visible; así no se cierra el teclado al saltar de campo.
-    if (!gr && c === 'sets') pintar();
   },
   terminar: async () => {
-    const c = enCurso(datos());
-    if (!await preguntar('Terminar entrenamiento', `Se guardarán ${plural(c.series, 'serie', 'series')} de ${plural(c.ejercicios, 'ejercicio', 'ejercicios')} en el historial.`, { si: 'Guardar sesión', no: 'Seguir' })) return;
-    const hechos = datos().categories.flatMap((x) => x.exercises).filter((e) => e.completedSets > 0).map((e) => ({ nombre: nombre(e), mode: e.mode, series: e.completedSets, repes: e.repsCount, peso: Number(e.weight) || 0, antes: record(datos(), e.id), ult: ultima(datos(), e.id) }));
-    guardarSesion(datos()); borrar(K_EMPEZADA); borrar(K_EXTRA); abiertos.clear(); acabado = false; cuenta.fijar(general()); guardar(); scrollTo(0, 0);
-    const kg = volumen(datos().logs.filter((l) => l.date === hoy()));
-    const cambio = (e) => (e.antes && e.peso > e.antes ? 'Récord' : !e.ult ? 'Primera vez' : e.peso === e.ult.peso ? 'Igual que la última vez' : `${e.peso > e.ult.peso ? '+' : ''}${(Math.round((e.peso - e.ult.peso) * 100) / 100).toLocaleString('es-ES')} ${e.mode === 'cardio' ? 'min' : 'kg'} que la última vez`);
-    abrirHoja(`${cabecera('Entrenamiento guardado')}<dl class="stats"><div><dt>Ejercicios</dt><dd>${c.ejercicios}</dd></div><div><dt>Series</dt><dd>${c.series}</dd></div>${kg ? `<div><dt>Peso movido</dt><dd>${kilos(kg)}</dd></div>` : ''}</dl>
-      <div class="list">${hechos.map((e) => `<div class="item"><span class="grow">${esc(e.nombre)}<small>${cambio(e)}</small></span><b class="num">${carga(e.peso, e)}</b></div>`).join('')}</div>
+    const c = enCurso(datos()), faltan = lineales().reduce((n, e) => n + e.filas.filter((f) => !f.ok).length, 0), min = minutos();
+    if (!await preguntar('Terminar entrenamiento', `Se guardarán ${plural(c.series, 'serie', 'series')} de ${plural(c.ejercicios, 'ejercicio', 'ejercicios')}.${faltan ? ` Te quedan ${faltan} sin hacer.` : ''}`, { si: 'Guardar sesión', no: 'Seguir' })) return;
+    const antes = new Map(datos().categories.flatMap((x) => x.exercises).filter((e) => e.completedSets).map((e) => [e.id, { record: record(datos(), e.id), ult: ultima(datos(), e.id) }])), desde = datos().logs.length;
+    guardarSesion(datos(), hoy(), min); borrar(K_EMPEZADA); borrar(K_EXTRA); abierto = null; elegida.clear(); acabado = false; cuenta.fijar(general());
+    const nuevos = datos().logs.slice(desde), kg = volumen(nuevos);
+    guardar(); scrollTo(0, 0);
+    const cambio = (l) => {
+      const { record: r, ult } = antes.get(l.id), dif = ult ? Math.round((l.weight - ult.peso) * 100) / 100 : 0;
+      if (!ult) return 'Primera vez';
+      if (r && l.weight > r) return `<em>Récord, ${dif > 0 ? `+${dif.toLocaleString('es-ES')}` : ''} ${cardio(l) ? 'min' : 'kg'}</em>`;
+      if (dif) return `${dif > 0 ? '+' : ''}${dif.toLocaleString('es-ES')} ${cardio(l) ? 'min' : 'kg'} que la última vez`;
+      const v = volumen([l]) - volumen([ult.registro]);
+      return v > 0 ? 'Mismo peso, más repeticiones' : 'Igual que la última vez';
+    };
+    abrirHoja(`${cabecera('Entrenamiento guardado')}<dl class="stats">${min ? `<div><dt>Duración</dt><dd>${min}<small> min</small></dd></div>` : ''}<div><dt>Series</dt><dd>${c.series}</dd></div>${kg ? `<div><dt>Peso movido</dt><dd>${Math.round(kg).toLocaleString('es-ES')}<small> kg</small></dd></div>` : ''}</dl>
+      <div class="list">${nuevos.map((l) => `<div class="item"><span class="grow">${esc(l.name || 'Sin nombre')}<small>${cambio(l)}</small></span><b class="num">${carga(l.weight, l)}</b></div>`).join('')}</div>
+      <p class="hint">${semanasSeguidas(datos()) > 1 ? `Llevas ${semanasSeguidas(datos())} semanas seguidas entrenando.` : 'La próxima vez encontrarás estos mismos pesos ya puestos.'}</p>
       <div class="btns"><button class="btn main" data-do="cerrar">Listo</button></div>`);
   },
   'otro-grupo': () => {
@@ -261,7 +334,7 @@ on({
     avisar(`${c.name}: eliminado`, { boton: 'Deshacer', hacer: () => { datos().categories.splice(i, 0, c); datos().routine = rutina; guardar(); } });
   },
   'nuevo-ejercicio': ({ nombre: n = '' }) => {
-    const ex = { id: uid(), name: n, weight: 0, sets: 3, repsCount: 10, completedSets: 0, upWeight: false, notes: '', mode: /cardio/i.test(grupo(datos(), gr.id).name) ? 'cardio' : 'fuerza' };
+    const ex = ajustar({ id: uid(), name: n, notes: '', upWeight: false }, 'mode', /cardio/i.test(grupo(datos(), gr.id).name) ? 'cardio' : 'fuerza');
     grupo(datos(), gr.id).exercises.push(ex); almacen.guardar(); refrescarGrupo(); if (!n) document.getElementById(`ej-${ex.id}`).focus();
   },
   orden: ({ id, n }) => { const l = grupo(datos(), gr.id).exercises, i = l.findIndex((e) => e.id === id), j = i + Number(n); [l[i], l[j]] = [l[j], l[i]]; almacen.guardar(); refrescarGrupo(); },
@@ -271,11 +344,11 @@ on({
     avisar(`${nombre(ex)}: eliminado`, { boton: 'Deshacer', hacer: () => { grupo(datos(), c.id)?.exercises.splice(i, 0, ex); guardar(); refrescarGrupo(); } });
   },
 
-  modo: ({ id, m }) => { const { ex } = ejercicio(datos(), id); ex.mode = m; ex.completedSets = 0; almacen.guardar(); refrescarGrupo(); },
+  modo: ({ id, m }) => { const { ex } = ejercicio(datos(), id); if (ex.mode !== m) ajustar(ex, 'mode', m); almacen.guardar(); refrescarGrupo(); },
   plantillas: () => abrirHoja(`${cabecera('Usar una plantilla')}<p>Cambiará tu plan semanal. Los grupos que ya tienen ejercicios se conservan.</p>${tarjetasPlantilla()}`),
   plantilla: ({ i }) => {
     const antes = structuredClone({ c: datos().categories, r: datos().routine });
-    usarPlantilla(datos(), PLANTILLAS[i]); if (document.querySelector('dialog[open]')) cerrarHoja();
+    usarPlantilla(datos(), PLANTILLAS[i]); if (hayHoja()) cerrarHoja();
     vista = 'rutina'; guardar(); scrollTo(0, 0);
     avisar('Rutina creada. Empieza con poco peso.', { boton: 'Deshacer', dura: 9000, hacer: () => { datos().categories = antes.c; datos().routine = antes.r; guardar(); } });
   },
@@ -285,12 +358,14 @@ on({
   },
   'editar-registro': ({ i }) => {
     const l = datos().logs[i]; if (!l) return;
-    abrirHoja(`${cabecera(l.name || 'Sin nombre')}<p class="hint" style="margin-top:0">${larga(l.date)}</p><div class="row">${(cardio(l) ? [['weight', 'Minutos']] : [['weight', 'Peso (kg)'], ['sets', 'Series'], ['repsCount', 'Repes']]).map(([c, t]) => `<label class="field"><span>${t}</span><input class="input" id="r-${c}" type="number" min="0" step="any" inputmode="decimal" value="${esc(l[c])}"></label>`).join('')}</div>
+    const filas = l.series ?? trabajo(l).concat(cardio(l) && !Number(l.sets) ? [{ w: l.weight, r: '' }] : []);
+    abrirHoja(`${cabecera(l.name || 'Sin nombre')}<p class="hint" style="margin-top:0">${larga(l.date)}</p>
+      ${filas.map((f, k) => `<div class="reg" data-t="${f.t ?? ''}"><b>${f.t ? 'C' : k + 1}</b><label><input class="input" type="number" min="0" step="any" inputmode="decimal" value="${f.w}" aria-label="${cardio(l) ? 'Minutos' : `Peso de la serie ${k + 1}`}"><span>${cardio(l) ? 'min' : 'kg'}</span></label>${cardio(l) ? '' : `<label><input class="input" type="number" min="0" inputmode="numeric" value="${esc(f.r)}" aria-label="Repeticiones de la serie ${k + 1}"><span>rep.</span></label>`}</div>`).join('')}
       <div class="btns"><button class="btn danger" data-do="registro-quitar" data-i="${i}">Eliminar</button><button class="btn main" data-do="registro-ok" data-i="${i}">Guardar</button></div>`, { pequena: true });
   },
-  'registro-ok': ({ i }) => {
-    const l = datos().logs[i], n = (c) => Math.max(0, parseFloat(document.getElementById(`r-${c}`)?.value) || 0);
-    l.weight = n('weight'); if (!cardio(l)) { l.sets = Math.round(n('sets')) || 1; l.repsCount = Math.round(n('repsCount')) || ''; }
+  'registro-ok': ({ i }, el) => {
+    const l = datos().logs[i], filas = [...el.closest('.sheet').querySelectorAll('.reg')].map((x) => { const [w, r] = [...x.querySelectorAll('input')].map((c) => Math.max(0, parseFloat(c.value) || 0)); return { w, r: Math.round(r ?? 0) || '', ...(x.dataset.t && { t: x.dataset.t }) }; });
+    if (filas.length) { l.series = filas; resumirRegistro(l); }
     cerrarHoja(); cerrarHoja(); guardar(); avisar('Registro corregido');
   },
   'registro-quitar': ({ i }) => {
@@ -301,7 +376,8 @@ on({
   sesion: ({ dia }) => {
     const m = new Map();
     datos().logs.filter((l) => l.date === dia).forEach((l) => { const k = l.catName || 'Sin grupo'; m.set(k, [...(m.get(k) ?? []), l]); });
-    abrirHoja(`${cabecera(larga(dia))}${[...m].map(([g, ls]) => `<section class="section" style="margin-top:12px"><div class="section-head"><h2>${esc(g)}</h2></div><div class="list">${ls.map((l) => `<button class="item" data-do="editar-registro" data-i="${datos().logs.indexOf(l)}"><span class="grow">${esc(l.name || 'Sin nombre')}<small>${detalle(l)}</small></span><b class="num">${carga(l.weight, l)}</b></button>`).join('')}</div></section>`).join('') || '<p class="hint">Este día está marcado como entrenado, pero no tiene ejercicios guardados.</p>'}
+    const min = datos().sesiones[dia]?.min, kg = volumen(datos().logs.filter((l) => l.date === dia));
+    abrirHoja(`${cabecera(larga(dia))}${min || kg ? `<p class="hint" style="margin-top:0">${[min && plural(min, 'minuto', 'minutos'), kg && `${Math.round(kg).toLocaleString('es-ES')} kg movidos`].filter(Boolean).join(', ')}</p>` : ''}${[...m].map(([g, ls]) => `<section class="section" style="margin-top:12px"><div class="section-head"><h2>${esc(g)}</h2></div><div class="list">${ls.map((l) => `<button class="item" data-do="editar-registro" data-i="${datos().logs.indexOf(l)}"><span class="grow">${esc(l.name || 'Sin nombre')}<small>${detalle(l)}</small></span><b class="num">${carga(l.weight, l)}</b></button>`).join('')}</div></section>`).join('') || '<p class="hint">Este día está marcado como entrenado, pero no tiene ejercicios guardados.</p>'}
       ${m.size ? '<p class="hint">Toca un ejercicio para corregirlo.</p>' : ''}<button class="btn danger" style="margin-top:20px" data-do="quitar-sesion" data-dia="${dia}">Eliminar sesión</button>`);
   },
   'quitar-sesion': ({ dia }) => {
@@ -309,29 +385,36 @@ on({
     datos().logs = datos().logs.filter((l) => l.date !== dia); delete datos().history[dia]; cerrarHoja(); guardar();
     avisar('Sesión eliminada', { boton: 'Deshacer', hacer: () => { datos().logs.push(...antes.logs); datos().history[dia] = antes.h; guardar(); } });
   },
-  evolucion: ({ id, nombre: n }) => {
-    const { ex } = ejercicio(datos(), id), p = evolucion(datos(), id), logs = datos().logs.filter((l) => l.id === id).sort((a, b) => b.date.localeCompare(a.date));
-    const dif = p.length > 1 ? Math.round((p.at(-1).peso - p[0].peso) * 100) / 100 : 0;
-    abrirHoja(`${cabecera(ex ? nombre(ex) : n || 'Ejercicio')}${!p.length ? '<p class="hint" style="margin-top:0">Aquí verás tu evolución cuando guardes tu primera sesión con este ejercicio.</p>' : `
-      <dl class="stats"><div><dt>${ex && cardio(ex) ? 'Último tiempo' : 'Último peso'}</dt><dd>${carga(p.at(-1).peso, ex)}</dd></div><div><dt>Récord</dt><dd>${carga(Math.max(...p.map((x) => x.peso)), ex)}</dd></div>${p.length > 1 ? `<div><dt>Desde el inicio</dt><dd>${dif > 0 ? '+' : ''}${dif.toLocaleString('es-ES')} ${ex && cardio(ex) ? 'min' : 'kg'}</dd></div>` : ''}</dl>
-      ${ex && !cardio(ex) && ex.weight >= 10 ? `<button class="btn" style="margin-bottom:14px" data-do="discos" data-id="${esc(id)}">Qué discos poner en la barra</button>` : ''}${p.length > 1 ? `<div class="panel">${grafica(p, ex)}</div>` : '<p class="hint">Con otra sesión verás la gráfica.</p>'}
-      <section class="section"><div class="section-head"><h2>Sesiones</h2></div><div class="list">${logs.map((l) => `<div class="item"><span class="grow">${larga(l.date)}<small>${detalle(l)}</small></span><b class="num">${carga(l.weight, l)}</b></div>`).join('')}</div></section>`}`);
+  evolucion: ({ id }) => {
+    let medida = 'peso';
+    const { ex } = ejercicio(datos(), id), logs = datos().logs.filter((l) => l.id === id).sort((a, b) => b.date.localeCompare(a.date));
+    const html = () => {
+      if (!logs.length) return `${cabecera(nombre(ex))}<p>Aquí verás tu evolución cuando guardes tu primera sesión con este ejercicio.</p>`;
+      const p = evolucion(datos(), id, medida), mejor = Math.max(...logs.map(maximo)), dif = p.length > 1 ? Math.round((p.at(-1).peso - p[0].peso) * 10) / 10 : 0;
+      return `${cabecera(nombre(ex))}<dl class="stats"><div><dt>Récord</dt><dd>${carga(record(datos(), id), ex)}</dd></div>${mejor && !cardio(ex) ? `<div><dt>Máximo estimado</dt><dd>${kilos(Math.round(mejor))}</dd></div>` : ''}<div><dt>Sesiones</dt><dd>${new Set(logs.map((l) => l.date)).size}</dd></div></dl>
+        ${cardio(ex) ? '' : `<div class="segments" style="margin-bottom:12px">${[['peso', 'Peso'], ['maximo', 'Máximo'], ['volumen', 'Volumen']].map(([m, t]) => `<button data-m="${m}" aria-pressed="${m === medida}">${t}</button>`).join('')}</div>`}
+        <div class="panel">${p.length > 1 ? grafica(p, ex) : '<p class="hint" style="margin:8px">Con otra sesión verás la gráfica.</p>'}</div>
+        <p class="hint">${medida === 'maximo' ? 'Lo que podrías levantar una sola vez, calculado a partir de tus series de 12 repeticiones o menos.' : medida === 'volumen' ? 'Peso por repeticiones, sumando todas las series del día.' : dif ? `${dif > 0 ? '+' : ''}${dif.toLocaleString('es-ES')} ${cardio(ex) ? 'min' : 'kg'} desde la primera sesión.` : 'El peso más alto de cada día.'}</p>
+        <section class="section"><div class="section-head"><h2>Sesiones</h2></div><div class="list">${logs.slice(0, 60).map((l) => `<div class="item"><span class="grow">${larga(l.date)}<small>${detalle(l)}</small></span><b class="num">${carga(l.weight, l)}</b></div>`).join('')}</div></section>`;
+    };
+    const hoja = abrirHoja(html());
+    hoja.el.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) { medida = b.dataset.m; hoja.pintar(html()); } });
   },
 });
 
 // Si quedó un entrenamiento de otro día sin guardar, se pregunta qué hacer con él.
 async function revisarOlvidado() {
-  const dia = leer(K_EMPEZADA), c = enCurso(datos());
+  const dia = empezada()?.dia, c = enCurso(datos());
   if (!dia || dia >= hoy()) return;
   if (!c.series) { borrar(K_EMPEZADA); return; }
-  if (document.querySelector('dialog[open]')) return;
+  if (hayHoja()) return;
   const r = await preguntar('Entrenamiento sin guardar', `Marcaste ${plural(c.series, 'serie', 'series')} el ${larga(dia).toLowerCase()} y no lo terminaste.`, { si: 'Guardar', no: 'Descartar' });
   if (r === null) return;
   if (r) guardarSesion(datos(), dia); else vaciarSeries(datos());
   borrar(K_EMPEZADA); guardar(); avisar(r ? 'Sesión guardada' : 'Series desmarcadas');
 }
 
-almacen.alCambiar(({ deLaNube }) => { if (deLaNube) { while (document.querySelector('dialog[open]')) cerrarHoja(); pintar(); } });
+almacen.alCambiar(({ deLaNube }) => { if (deLaNube) { while (hayHoja()) cerrarHoja(); pintar(); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden || diaPintado === hoy()) return; pintar(); revisarOlvidado(); });
 
 almacen.cargar();
